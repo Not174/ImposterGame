@@ -31,6 +31,12 @@ if (!html.includes('src="config.js"')) {
     html = html.replace("</head>", `${configScriptTag}</head>`);
 }
 
+// Inject Android hardware/gesture Back button handler right before </body>
+const backScriptTag = '    <script src="mobile-back.js"></script>\n';
+if (!html.includes('src="mobile-back.js"')) {
+    html = html.replace("</body>", `${backScriptTag}</body>`);
+}
+
 fs.writeFileSync(destHtml, html, "utf-8");
 
 // Optional: inject BACKEND_URL from environment variable into www/config.js during CI builds
