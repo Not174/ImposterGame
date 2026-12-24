@@ -1,0 +1,2639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Imposter Game</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b0f19;
+            background-image: 
+                radial-gradient(circle at 15% 25%, rgba(225, 29, 72, 0.15) 0%, transparent 40%),
+                radial-gradient(circle at 85% 75%, rgba(79, 70, 229, 0.15) 0%, transparent 40%);
+            min-height: 100dvh;
+            margin: 0;
+            overflow: hidden;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+            transition: background-color 0.5s ease, background-image 0.5s ease;
+        }
+        input, textarea {
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        .stars {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            background-image: 
+                radial-gradient(1.5px 1.5px at 20px 30px, #ffffff, rgba(0,0,0,0)),
+                radial-gradient(1.5px 1.5px at 40px 70px, #ffffff, rgba(0,0,0,0)),
+                radial-gradient(2px 2px at 90px 40px, #e2e8f0, rgba(0,0,0,0)),
+                radial-gradient(1px 1px at 160px 120px, #cbd5e1, rgba(0,0,0,0)),
+                radial-gradient(1.5px 1.5px at 230px 180px, #ffffff, rgba(0,0,0,0));
+            background-repeat: repeat;
+            background-size: 250px 250px;
+            opacity: 0.35;
+        }
+
+        .glass-card {
+            background: rgba(17, 24, 39, 0.85);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            transition: border-color 0.4s ease, box-shadow 0.4s ease;
+        }
+
+        .setting-btn-base {
+            height: 44px;
+            border-radius: 0.75rem;
+            font-weight: 700;
+            font-size: 0.8rem;
+            border-width: 1px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.375rem;
+            transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+            white-space: nowrap;
+        }
+
+        .reveal-stage {
+            background:
+                radial-gradient(circle at 50% 25%, rgba(99, 102, 241, 0.28) 0%, transparent 55%),
+                radial-gradient(circle at 50% 80%, rgba(244, 63, 94, 0.22) 0%, transparent 60%),
+                linear-gradient(180deg, #090d16 0%, #05070d 100%);
+        }
+        .secret-panel {
+            background: linear-gradient(145deg, rgba(30, 41, 59, 0.75) 0%, rgba(15, 23, 42, 0.92) 100%);
+            box-shadow: 0 25px 70px -15px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        }
+
+        .btn-create {
+            background: linear-gradient(135deg, #e11d48 0%, #be123c 100%);
+            box-shadow: 0 10px 25px -5px rgba(225, 29, 72, 0.4);
+            transition: all 0.25s ease;
+        }
+        .btn-create:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 15px 30px -5px rgba(225, 29, 72, 0.6);
+        }
+
+        .btn-join {
+            background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%);
+            box-shadow: 0 10px 25px -5px rgba(79, 70, 229, 0.4);
+            transition: all 0.25s ease;
+        }
+        .btn-join:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 15px 30px -5px rgba(79, 70, 229, 0.6);
+        }
+
+        .fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.98); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        #reveal-cover {
+            transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+            touch-action: none;
+        }
+        #reveal-cover.revealed {
+            transform: translateY(-92%);
+        }
+    </style>
+</head>
+<body class="text-slate-100 flex flex-col justify-center items-center relative">
+    
+    <div class="stars"></div>
+
+    <main class="relative z-10 w-full h-[100dvh] flex flex-col justify-center items-center p-4 overflow-y-auto">
+
+        <!-- Floating Top Leaderboard & Exit Triggers -->
+        <button id="top-leaderboard-btn" type="button" onclick="openLeaderboardModal()"
+            class="hidden fixed top-4 left-4 z-40 px-3.5 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-amber-400/40 text-amber-300 text-xs font-bold shadow-lg backdrop-blur-md flex items-center gap-2 transition-colors">
+            <i class="fa-solid fa-trophy"></i>
+            <span>Leaderboard</span>
+        </button>
+
+        <button id="top-exit-btn" type="button" onclick="openExitModal()"
+            class="hidden fixed top-4 right-4 z-40 px-3.5 py-2 rounded-xl bg-slate-900/90 hover:bg-rose-600/80 border border-rose-500/40 text-rose-300 hover:text-white text-xs font-bold shadow-lg backdrop-blur-md flex items-center gap-1.5 transition-colors">
+            <i class="fa-solid fa-right-from-bracket"></i>
+            <span>Exit</span>
+        </button>
+        
+        <!-- Logo & Title Header -->
+        <div id="brand-header" class="text-center mb-6 sm:mb-8 transition-all duration-300">
+            <div class="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-gradient-to-br from-rose-600 to-indigo-700 shadow-lg shadow-rose-900/30 mb-4 border border-white/10">
+                <i class="fa-solid fa-user-secret text-4xl text-white"></i>
+            </div>
+            <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight text-white mb-2">
+                Imposter <span class="text-rose-500">Game</span>
+            </h1>
+            <p class="text-slate-400 text-base sm:text-lg">
+                Play with friends and find the hidden imposter!
+            </p>
+        </div>
+
+        <!-- Home Options Card -->
+        <div id="home-card" class="glass-card rounded-3xl p-6 sm:p-8 w-full max-w-md transition-all duration-300">
+            <div class="space-y-4">
+                <button onclick="openView('create')" class="btn-create w-full py-4 px-6 rounded-2xl font-bold text-lg text-white flex items-center justify-between group">
+                    <div class="flex items-center gap-4">
+                        <div class="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center text-xl">
+                            <i class="fa-solid fa-plus"></i>
+                        </div>
+                        <div class="text-left">
+                            <div class="leading-tight">Create Room</div>
+                            <div class="text-xs font-normal text-rose-100/80">Start a new game room</div>
+                        </div>
+                    </div>
+                    <i class="fa-solid fa-chevron-right text-white/70 group-hover:translate-x-1 transition-transform"></i>
+                </button>
+
+                <button onclick="openView('join')" class="btn-join w-full py-4 px-6 rounded-2xl font-bold text-lg text-white flex items-center justify-between group">
+                    <div class="flex items-center gap-4">
+                        <div class="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center text-xl">
+                            <i class="fa-solid fa-right-to-bracket"></i>
+                        </div>
+                        <div class="text-left">
+                            <div class="leading-tight">Join Room</div>
+                            <div class="text-xs font-normal text-indigo-100/80">Enter with a 6-digit room code</div>
+                        </div>
+                    </div>
+                    <i class="fa-solid fa-chevron-right text-white/70 group-hover:translate-x-1 transition-transform"></i>
+                </button>
+
+                <div class="flex items-center gap-3 py-1">
+                    <div class="h-px bg-slate-700/80 flex-1"></div>
+                    <span class="text-xs uppercase tracking-widest text-slate-500 font-semibold">OR</span>
+                    <div class="h-px bg-slate-700/80 flex-1"></div>
+                </div>
+
+                <button onclick="openView('single')" class="w-full py-4 px-6 rounded-2xl font-bold text-lg text-white flex items-center justify-between group bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 shadow-lg shadow-emerald-900/30 transition-all">
+                    <div class="flex items-center gap-4">
+                        <div class="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center text-xl">
+                            <i class="fa-solid fa-mobile-screen-button"></i>
+                        </div>
+                        <div class="text-left">
+                            <div class="leading-tight">Single Device</div>
+                            <div class="text-xs font-normal text-emerald-100/80">Pass & play on one phone</div>
+                        </div>
+                    </div>
+                    <i class="fa-solid fa-chevron-right text-white/70 group-hover:translate-x-1 transition-transform"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Single Device (Pass & Play) Setup Card -->
+        <div id="single-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/95 backdrop-blur-md flex flex-col p-4 sm:p-6 overflow-hidden">
+            <div class="w-full max-w-2xl mx-auto h-full flex flex-col">
+                <div class="flex items-center justify-between mb-3 shrink-0">
+                    <h2 class="text-xl sm:text-2xl font-bold text-white flex items-center gap-2.5">
+                        <i class="fa-solid fa-mobile-screen-button text-emerald-400"></i> Single Device Mode
+                    </h2>
+                    <button onclick="openView('home')" class="text-slate-300 hover:text-white px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 transition-colors text-xs sm:text-sm font-semibold">
+                        <i class="fa-solid fa-arrow-left mr-1.5"></i> Back
+                    </button>
+                </div>
+
+                <!-- Add Player Form -->
+                <div class="flex items-center gap-2 mb-3 w-full shrink-0">
+                    <input type="text" id="single-player-input" placeholder="Enter player name"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault(); addSinglePlayer();}"
+                        class="flex-1 min-w-0 w-full bg-slate-900 border border-slate-700 focus:border-emerald-500 rounded-xl py-3 px-4 text-sm sm:text-base text-white placeholder-slate-500 outline-none">
+                    <button type="button" onclick="addSinglePlayer()"
+                        class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-sm sm:text-base shrink-0 whitespace-nowrap transition-all">
+                        <i class="fa-solid fa-plus mr-1"></i> Add
+                    </button>
+                </div>
+
+                <!-- Dynamic Scrollable Players Box ONLY -->
+                <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3.5 mb-3 flex-1 min-h-0 flex flex-col">
+                    <div class="flex items-center justify-between mb-2 shrink-0">
+                        <span class="text-xs sm:text-sm font-semibold text-slate-400 uppercase tracking-wider">Players</span>
+                        <span id="single-player-count" class="text-xs sm:text-sm font-bold text-emerald-400">0 Players</span>
+                    </div>
+                    <ul id="single-player-list" class="space-y-2 overflow-y-auto flex-1 pr-1"></ul>
+                </div>
+
+                <!-- Settings Section: Imposters on top, Clue Mode & Match Mode side-by-side -->
+                <div class="space-y-3 shrink-0 mb-3">
+                    <!-- Imposters -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1.5 flex items-center gap-1.5">
+                            <i class="fa-solid fa-user-secret text-rose-500"></i> Imposters
+                        </label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button type="button" onclick="selectSingleImposters(1)" id="s-imp-btn-1"
+                                class="setting-btn-base !h-11 !text-sm bg-rose-600/20 border-rose-500 text-white">1</button>
+                            <button type="button" onclick="selectSingleImposters(2)" id="s-imp-btn-2"
+                                class="setting-btn-base !h-11 !text-sm bg-slate-900/70 border-slate-700 text-slate-400 hover:border-slate-500 hover:text-white">2</button>
+                            <button type="button" onclick="selectSingleImposters(3)" id="s-imp-btn-3"
+                                class="setting-btn-base !h-11 !text-sm bg-slate-900/70 border-slate-700 text-slate-400 hover:border-slate-500 hover:text-white">3</button>
+                        </div>
+                    </div>
+
+                    <!-- Clue Mode & Match Mode Horizontal -->
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-300 mb-1.5 flex items-center gap-1.5">
+                                <i class="fa-solid fa-lightbulb text-amber-400"></i> Clue Mode
+                            </label>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <button type="button" onclick="selectSingleClueMode('hint')" id="s-clue-btn-hint"
+                                    class="setting-btn-base !h-11 !text-xs px-1 bg-amber-500/20 border-amber-400 text-white">
+                                    <span>Hint</span>
+                                </button>
+                                <button type="button" onclick="selectSingleClueMode('similar')" id="s-clue-btn-similar"
+                                    class="setting-btn-base !h-11 !text-xs px-1 bg-slate-900/70 border-slate-700 text-slate-400 hover:border-slate-500 hover:text-white">
+                                    <span>Similar</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-300 mb-1.5 flex items-center gap-1.5">
+                                <i class="fa-solid fa-flag-checkered text-indigo-400"></i> Match Mode
+                            </label>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <button type="button" onclick="selectSingleMatchMode('until_found')" id="s-match-btn-until_found"
+                                    class="setting-btn-base !h-11 !text-xs px-1 bg-indigo-500/20 border-indigo-400 text-white">
+                                    <span>Until Found</span>
+                                </button>
+                                <button type="button" onclick="selectSingleMatchMode('single_vote')" id="s-match-btn-single_vote"
+                                    class="setting-btn-base !h-11 !text-xs px-1 bg-slate-900/70 border-slate-700 text-slate-400 hover:border-slate-500 hover:text-white">
+                                    <span>1st Vote</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="button" onclick="startSingleGame()"
+                    class="w-full py-3.5 rounded-2xl font-bold text-base sm:text-lg text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 shadow-lg shrink-0">
+                    <i class="fa-solid fa-play mr-2"></i> Start Pass & Play
+                </button>
+            </div>
+        </div>
+
+        <!-- Create Room Form Card (Full-Screen Layout) -->
+        <div id="create-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/95 backdrop-blur-md flex flex-col p-4 sm:p-8 overflow-y-auto">
+            <div class="w-full max-w-2xl mx-auto flex-1 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between mb-5">
+                        <h2 class="text-2xl sm:text-3xl font-extrabold text-white flex items-center gap-3">
+                            <i class="fa-solid fa-crown text-rose-500"></i> Room Settings
+                        </h2>
+                        <button onclick="openView('home')" class="text-slate-300 hover:text-white px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 transition-colors text-sm font-semibold">
+                            <i class="fa-solid fa-arrow-left mr-1.5"></i> Back
+                        </button>
+                    </div>
+
+                    <form id="create-room-form" onsubmit="handleCreateRoom(event)" class="space-y-5">
+                        <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 sm:p-5">
+                            <label class="block text-sm font-semibold text-slate-300 mb-2">Your Name</label>
+                            <div class="relative">
+                                <i class="fa-solid fa-user absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                                <input type="text" id="create-name" required placeholder="e.g. Alex"
+                                    class="w-full bg-slate-950/80 border border-slate-700 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl py-3.5 pl-11 pr-4 text-base text-white placeholder-slate-500 outline-none transition-all">
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 sm:p-5">
+                            <label class="block text-sm font-semibold text-slate-300 mb-3 flex items-center gap-2">
+                                <i class="fa-solid fa-user-secret text-rose-500"></i> Imposters
+                            </label>
+                            <div class="grid grid-cols-3 gap-3">
+                                <button type="button" onclick="selectImposters(1)" id="imp-btn-1"
+                                    class="setting-btn-base !h-12 !text-base bg-rose-600/20 border-rose-500 text-white">1</button>
+                                <button type="button" onclick="selectImposters(2)" id="imp-btn-2"
+                                    class="setting-btn-base !h-12 !text-base bg-slate-900/70 border-slate-700 text-slate-400 hover:border-slate-500 hover:text-white">2</button>
+                                <button type="button" onclick="selectImposters(3)" id="imp-btn-3"
+                                    class="setting-btn-base !h-12 !text-base bg-slate-900/70 border-slate-700 text-slate-400 hover:border-slate-500 hover:text-white">3</button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 sm:p-5">
+                                <label class="block text-sm font-semibold text-slate-300 mb-3 flex items-center gap-2">
+                                    <i class="fa-solid fa-lightbulb text-amber-400"></i> Clue Mode
+                                </label>
+                                <div class="grid grid-cols-2 gap-2.5">
+                                    <button type="button" onclick="selectClueMode('hint')" id="clue-btn-hint"
+                                        class="setting-btn-base !h-12 !text-sm px-2 bg-amber-500/20 border-amber-400 text-white">
+                                        <i class="fa-regular fa-lightbulb"></i>
+                                        <span>Hint</span>
+                                    </button>
+                                    <button type="button" onclick="selectClueMode('similar')" id="clue-btn-similar"
+                                        class="setting-btn-base !h-12 !text-sm px-2 bg-slate-900/70 border-slate-700 text-slate-400 hover:border-slate-500 hover:text-white">
+                                        <i class="fa-solid fa-clone"></i>
+                                        <span>Similar</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 sm:p-5">
+                                <label class="block text-sm font-semibold text-slate-300 mb-3 flex items-center gap-2">
+                                    <i class="fa-solid fa-flag-checkered text-indigo-400"></i> Match Mode
+                                </label>
+                                <div class="grid grid-cols-2 gap-2.5">
+                                    <button type="button" onclick="selectMatchMode('until_found')" id="match-btn-until_found"
+                                        class="setting-btn-base !h-12 !text-sm px-2 bg-indigo-500/20 border-indigo-400 text-white">
+                                        <i class="fa-solid fa-repeat"></i>
+                                        <span>Until Found</span>
+                                    </button>
+                                    <button type="button" onclick="selectMatchMode('single_vote')" id="match-btn-single_vote"
+                                        class="setting-btn-base !h-12 !text-sm px-2 bg-slate-900/70 border-slate-700 text-slate-400 hover:border-slate-500 hover:text-white">
+                                        <i class="fa-solid fa-bolt"></i>
+                                        <span>1st Vote</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="button" onclick="handleCreateRoom(event)" class="btn-create w-full py-4 rounded-2xl font-bold text-lg text-white mt-2">
+                            Create Room
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Join Room Form Card (Fixed Dimensions — Zero Layout Shift) -->
+        <div id="join-card" class="glass-card rounded-3xl p-6 sm:p-8 w-full max-w-md h-[416px] sm:h-[432px] flex flex-col hidden fade-in relative">
+            <div class="flex items-center justify-between h-9 mb-4 shrink-0">
+                <h2 id="join-card-title" class="text-xl sm:text-2xl font-bold text-white flex items-center gap-2.5 leading-none">
+                    <i id="join-card-icon" class="fa-solid fa-right-to-bracket text-indigo-400 w-6 text-center"></i>
+                    <span id="join-card-heading">Join Room</span>
+                </h2>
+                <button onclick="openView('home')" class="text-slate-400 hover:text-white px-3 py-1.5 rounded-xl hover:bg-white/5 transition-colors text-xs sm:text-sm font-semibold shrink-0">
+                    <i class="fa-solid fa-arrow-left mr-1"></i> Back
+                </button>
+            </div>
+
+            <!-- Join / Reconnect Mode Tabs -->
+            <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-900/80 border border-slate-700/70 rounded-xl mb-5 shrink-0">
+                <button id="tab-join-btn" type="button" onclick="setJoinMode('join')"
+                    class="h-10 rounded-lg text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow transition-colors flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-right-to-bracket"></i> Join Room
+                </button>
+                <button id="tab-reconnect-btn" type="button" onclick="setJoinMode('reconnect')"
+                    class="h-10 rounded-lg text-xs sm:text-sm font-bold text-slate-400 hover:text-white transition-colors flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-rotate"></i> Reconnect
+                </button>
+            </div>
+
+            <!-- Standard Join Form -->
+            <form id="join-room-form" onsubmit="handleJoinRoom(event)" class="flex-1 flex flex-col gap-4">
+                <div>
+                    <div class="h-5 flex items-center justify-between mb-1.5">
+                        <label class="block text-xs sm:text-sm font-medium text-slate-300 leading-none">Your Name</label>
+                    </div>
+                    <div class="relative">
+                        <i class="fa-solid fa-user absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                        <input type="text" id="join-name" required placeholder="e.g. Rahim"
+                            class="w-full h-12 bg-slate-900/70 border border-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 rounded-xl pl-10 pr-4 text-sm sm:text-base text-white placeholder-slate-500 outline-none transition-colors">
+                    </div>
+                </div>
+
+                <div>
+                    <div class="h-5 flex items-center justify-between mb-1.5">
+                        <label class="block text-xs sm:text-sm font-medium text-slate-300 leading-none">Room Code</label>
+                    </div>
+                    <div class="relative">
+                        <i class="fa-solid fa-key absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                        <input type="text" id="room-code" required maxlength="6" placeholder="6-digit code (e.g. ab12cd)"
+                            oninput="this.value = this.value.toLowerCase().replace(/[^a-z0-9]/g, '')"
+                            class="w-full h-12 bg-slate-900/70 border border-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 rounded-xl pl-10 pr-4 text-sm sm:text-base font-mono tracking-widest text-white placeholder-slate-500 outline-none transition-colors lowercase">
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-join w-full h-[52px] rounded-xl font-bold text-base sm:text-lg text-white mt-auto flex items-center justify-center gap-2 shrink-0">
+                    <i class="fa-solid fa-right-to-bracket"></i> Join Room
+                </button>
+            </form>
+
+            <!-- Reconnect With 8-Digit Password Form -->
+            <form id="reconnect-room-form" onsubmit="handleReconnectRoom(event)" class="flex-1 flex flex-col gap-4 hidden">
+                <div>
+                    <div class="h-5 flex items-center justify-between mb-1.5">
+                        <label class="block text-xs sm:text-sm font-medium text-slate-300 leading-none">Room Code</label>
+                    </div>
+                    <div class="relative">
+                        <i class="fa-solid fa-key absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                        <input type="text" id="reconnect-room-code" required maxlength="6" placeholder="6-digit code (e.g. ab12cd)"
+                            oninput="this.value = this.value.toLowerCase().replace(/[^a-z0-9]/g, '')"
+                            class="w-full h-12 bg-slate-900/70 border border-slate-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 rounded-xl pl-10 pr-4 text-sm sm:text-base font-mono tracking-widest text-white placeholder-slate-500 outline-none transition-colors lowercase">
+                    </div>
+                </div>
+
+                <div>
+                    <div class="h-5 flex items-center justify-between mb-1.5 relative">
+                        <label class="block text-xs sm:text-sm font-medium text-slate-300 leading-none">8-Digit Password</label>
+                        <button type="button" id="reconnect-info-btn" onclick="toggleReconnectInfo(event)"
+                            title="How to get password" aria-label="How to get reconnect password"
+                            class="w-5 h-5 rounded-full bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 flex items-center justify-center text-[10px] font-bold transition-colors shrink-0">
+                            <i class="fa-solid fa-info"></i>
+                        </button>
+                        <div id="reconnect-info-popover"
+                            class="hidden absolute bottom-full right-0 mb-2 w-64 z-30 rounded-xl bg-slate-900 border border-amber-400/40 shadow-2xl px-3.5 py-2.5 text-left text-xs text-amber-100 leading-relaxed">
+                            <i class="fa-solid fa-shield-halved text-amber-400 mr-1"></i>
+                            Ask the <strong>Room Host</strong> for your 8-digit reconnect password to rejoin with your previous name &amp; score.
+                        </div>
+                    </div>
+                    <div class="relative">
+                        <i class="fa-solid fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                        <input type="text" id="reconnect-password" required inputmode="numeric" maxlength="8" placeholder="e.g. 48291037"
+                            oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 8)"
+                            class="w-full h-12 bg-slate-900/70 border border-slate-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 rounded-xl pl-10 pr-4 text-sm sm:text-base font-mono tracking-widest text-white placeholder-slate-500 outline-none transition-colors">
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full h-[52px] rounded-xl font-bold text-base sm:text-lg text-white mt-auto bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 shadow-lg transition-colors flex items-center justify-center gap-2 shrink-0">
+                    <i class="fa-solid fa-rotate"></i> Reconnect
+                </button>
+            </form>
+        </div>
+
+        <!-- Room Lobby Card (Full-Screen Mobile Layout) -->
+        <div id="lobby-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/90 backdrop-blur-md flex flex-col p-4 sm:p-6 pt-16 overflow-hidden">
+            <div class="w-full max-w-2xl mx-auto h-full flex flex-col text-center">
+                <button onclick="leaveRoom()" class="fixed top-4 right-4 z-40 text-rose-300 hover:text-white text-xs font-bold px-3.5 py-2 rounded-xl bg-slate-900/90 hover:bg-rose-600/80 border border-rose-500/40 shadow-lg backdrop-blur-md flex items-center gap-1.5 transition-colors">
+                    <i class="fa-solid fa-arrow-right-from-bracket"></i> Leave Room
+                </button>
+                <div class="flex items-center justify-center mb-3 shrink-0">
+                    <span id="room-color-badge" class="text-xs font-bold px-3 py-1.5 rounded-full border flex items-center gap-1.5">
+                        <i class="fa-solid fa-circle text-[8px]"></i> Theme
+                    </span>
+                </div>
+
+                <!-- Room Code Box -->
+                <div class="bg-slate-900/80 border border-slate-700/80 rounded-2xl p-4 mb-4 flex items-center justify-between gap-3 shrink-0 shadow-xl">
+                    <div class="text-left min-w-0">
+                        <div class="text-[11px] uppercase tracking-widest text-slate-400 font-semibold">Room Code</div>
+                        <div id="display-room-code" class="text-3xl sm:text-4xl font-mono font-extrabold tracking-widest text-white truncate">------</div>
+                    </div>
+                    <button type="button" onclick="copyRoomCode()"
+                        class="shrink-0 px-4 py-3 rounded-xl bg-indigo-600/30 hover:bg-indigo-600/50 border border-indigo-400/40 text-indigo-200 text-sm font-bold flex items-center gap-2 transition-colors">
+                        <i class="fa-regular fa-copy"></i> Copy
+                    </button>
+                </div>
+
+                <div id="lobby-settings-summary" class="flex flex-wrap justify-center gap-2 text-xs text-slate-300 mb-4 shrink-0"></div>
+
+                <!-- Dynamic Scrollable Player List -->
+                <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 mb-4 flex-1 min-h-0 flex flex-col text-left">
+                    <div class="flex items-center justify-between mb-3 shrink-0">
+                        <span class="text-xs sm:text-sm font-semibold text-slate-400 uppercase tracking-wider">Players</span>
+                        <span id="player-count" class="text-xs sm:text-sm font-bold text-indigo-400">0 Players</span>
+                    </div>
+                    <ul id="player-list" class="space-y-2.5 overflow-y-auto flex-1 pr-1"></ul>
+                </div>
+
+                <div id="host-controls" class="shrink-0">
+                    <button onclick="startGame()" class="btn-create w-full py-4 rounded-2xl font-bold text-lg text-white">
+                        <i class="fa-solid fa-play mr-1.5"></i> Start Game
+                    </button>
+                </div>
+                <div id="player-waiting-msg" class="hidden shrink-0 py-3.5 px-4 rounded-2xl bg-slate-800/80 border border-slate-700 text-slate-300 text-sm">
+                    <i class="fa-solid fa-spinner fa-spin text-indigo-400 mr-2"></i> Waiting for host to start the game...
+                </div>
+            </div>
+        </div>
+
+        <!-- Full-Screen 3-Second Game Start Countdown -->
+        <div id="start-countdown-card" class="fixed inset-0 z-30 hidden fade-in bg-slate-950/95 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+            <div class="w-full max-w-md mx-auto">
+                <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-bold uppercase tracking-widest mb-4">
+                    <i class="fa-solid fa-play"></i> <span id="start-countdown-label">Round Starting</span>
+                </div>
+                <p class="text-slate-300 text-base mb-3">Get ready to view your secret word in...</p>
+                <div id="start-countdown-number" class="text-[8rem] leading-none font-black text-emerald-400 animate-pulse my-4">3</div>
+                <p class="text-slate-500 text-xs mt-4">Keep your screen private from other players</p>
+            </div>
+        </div>
+
+        <!-- Full-Screen Press-to-Reveal Game Card -->
+        <div id="game-card" class="fixed inset-0 z-30 hidden reveal-stage">
+            <div id="reveal-container" class="relative w-full h-full flex items-center justify-center overflow-hidden">
+                <div class="secret-panel rounded-3xl p-8 sm:p-10 w-[90%] max-w-md text-center border border-white/10">
+                    <span id="secret-badge" class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs uppercase tracking-widest font-extrabold mb-5">
+                        NORMAL PLAYER
+                    </span>
+                    <div id="secret-word" class="text-4xl sm:text-5xl font-black text-white mb-5 tracking-wide">---</div>
+                    <p id="secret-extra" class="hidden text-sm sm:text-base text-amber-200 bg-amber-500/15 border border-amber-400/30 rounded-xl px-4 py-3"></p>
+                </div>
+
+                <div id="reveal-cover" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center border-b-4 cursor-pointer">
+                    <div id="game-top-badge" class="absolute top-4 left-4 px-3 py-1 rounded-full bg-black/30 border border-white/15 text-xs font-bold text-white/90">
+                        <i class="fa-solid fa-shield-halved mr-1"></i> Secret Card
+                    </div>
+                    <button type="button" onclick="event.stopPropagation(); openExitModal();"
+                        class="absolute top-4 right-4 px-3 py-1.5 rounded-full bg-black/40 hover:bg-rose-600/80 border border-white/20 text-xs font-bold text-white/90 flex items-center gap-1.5">
+                        <i class="fa-solid fa-right-from-bracket"></i> Exit
+                    </button>
+
+                    <div id="pass-turn-banner" class="hidden mb-4 px-4 py-1.5 rounded-full bg-white/15 border border-white/25 text-xs sm:text-sm font-bold text-white tracking-wide">
+                        Pass phone to Player
+                    </div>
+
+                    <div class="w-20 h-20 rounded-3xl bg-white/10 border border-white/20 flex items-center justify-center text-4xl text-white mb-5 shadow-2xl">
+                        <i class="fa-solid fa-fingerprint"></i>
+                    </div>
+                    <h3 id="cover-title" class="text-2xl sm:text-3xl font-extrabold text-white mb-2">Press & Hold</h3>
+                    <p id="cover-subtitle" class="text-white/75 text-sm sm:text-base max-w-xs mb-8">
+                        Press and hold anywhere on the screen to reveal your secret word.
+                    </p>
+
+                    <button id="cover-got-it-btn" type="button" onclick="handleGotIt()"
+                        class="hidden w-full max-w-xs py-6 sm:py-7 px-8 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-black text-xl sm:text-2xl shadow-2xl border-2 border-emerald-200 transition-all">
+                        <span id="got-it-label">Got It</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Voting Card (Full-Screen Mobile Layout) -->
+        <div id="voting-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/95 backdrop-blur-md flex flex-col p-4 sm:p-6 pt-16 overflow-hidden">
+            <div class="w-full max-w-2xl mx-auto h-full flex flex-col text-center">
+                <div class="flex items-center justify-between mb-3 shrink-0">
+                    <span class="px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-xs font-semibold flex items-center gap-1.5">
+                        <i class="fa-solid fa-check-to-slot"></i> Voting Round
+                    </span>
+                    <span id="remaining-imposters-badge" class="text-xs font-bold text-rose-400 bg-rose-500/10 border border-rose-500/20 px-3 py-1 rounded-full">
+                        Imposters Left: 1
+                    </span>
+                </div>
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-white mb-1 shrink-0">Who is the Imposter?</h2>
+                <p id="voting-subtitle" class="text-slate-400 text-sm mb-4 shrink-0">Select the player you suspect the most</p>
+                
+                <div id="voting-list" class="space-y-3 mb-4 text-left overflow-y-auto flex-1 min-h-0 pr-1"></div>
+
+                <div id="eliminated-section" class="hidden mb-3 text-left shrink-0">
+                    <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
+                        <i class="fa-solid fa-ban mr-1"></i> Inactive (Eliminated this round)
+                    </div>
+                    <div id="eliminated-list" class="flex flex-wrap gap-2"></div>
+                </div>
+
+                <button id="reveal-vote-btn" onclick="startCountdown()" disabled class="btn-create w-full py-4 rounded-2xl font-bold text-lg text-white opacity-50 cursor-not-allowed transition-all shrink-0">
+                    Confirm Vote
+                </button>
+            </div>
+        </div>
+
+        <!-- Vote Waiting / Live Status Card (Full-Screen Mobile Layout) -->
+        <div id="vote-wait-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/95 backdrop-blur-md flex flex-col p-4 sm:p-6 pt-16 overflow-hidden">
+            <div class="w-full max-w-2xl mx-auto h-full flex flex-col text-center">
+                <div class="flex items-center justify-between mb-3 shrink-0">
+                    <span class="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center gap-1.5">
+                        <i class="fa-solid fa-list-check"></i> Vote Status
+                    </span>
+                    <span id="vote-wait-count" class="text-xs font-bold text-amber-300 bg-amber-500/10 border border-amber-500/25 px-3 py-1 rounded-full">
+                        0 / 0 Voted
+                    </span>
+                </div>
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-white mb-1 shrink-0">Waiting for Votes</h2>
+                <p id="vote-wait-subtitle" class="text-slate-400 text-sm mb-3 shrink-0">
+                    Revealing automatically once everyone confirms!
+                </p>
+                <div id="vote-wait-my-pick" class="hidden mb-4 px-4 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-200 text-sm font-semibold shrink-0"></div>
+
+                <div id="vote-wait-list" class="space-y-3 overflow-y-auto flex-1 min-h-0 pr-1 text-left"></div>
+            </div>
+        </div>
+
+        <!-- 3-Second Countdown Overlay (Full-Screen Mobile Layout) -->
+        <div id="countdown-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/95 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+            <div class="w-full max-w-md mx-auto">
+                <p class="text-slate-300 text-sm uppercase tracking-widest font-semibold mb-3">Most voted player</p>
+                <h3 id="voted-out-name" class="text-4xl sm:text-5xl font-black text-amber-400 mb-2">---</h3>
+                <p id="voted-out-tally" class="hidden text-sm font-semibold text-indigo-300 mb-6"></p>
+                <p class="text-slate-400 text-sm mb-2">Are they the Imposter? Revealing in...</p>
+                <div id="countdown-number" class="text-9xl font-black text-rose-500 animate-pulse my-4">3</div>
+            </div>
+        </div>
+
+        <!-- Vote Result Card (Full-Screen Mobile Layout, Top-Aligned) -->
+        <div id="result-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/95 backdrop-blur-md flex flex-col p-4 sm:p-6 pt-16 overflow-hidden">
+            <div class="w-full max-w-2xl mx-auto h-full flex flex-col text-center">
+                <div class="shrink-0 pt-2 pb-4">
+                    <div id="result-icon-wrapper" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl mx-auto flex items-center justify-center text-3xl sm:text-4xl mb-3 border">
+                        <i id="result-icon" class="fa-solid fa-trophy"></i>
+                    </div>
+                    <h2 id="result-title" class="text-2xl sm:text-3xl font-extrabold text-white mb-1.5">Congratulations!</h2>
+                    <p id="result-desc" class="text-slate-300 text-base">...</p>
+                </div>
+
+                <div id="result-reveal-box" class="hidden w-full mb-4 rounded-2xl bg-rose-500/10 border border-rose-500/40 px-4 py-3.5 text-center shrink-0">
+                    <div id="result-reveal-label" class="text-[11px] uppercase tracking-widest font-bold text-rose-300 mb-1.5">
+                        <i class="fa-solid fa-user-secret mr-1"></i> Actual Imposter
+                    </div>
+                    <div id="result-reveal-names" class="text-xl font-black text-white"></div>
+                    <div id="result-reveal-word" class="hidden text-xs text-slate-300 mt-2 pt-2 border-t border-white/10"></div>
+                </div>
+
+                <div id="result-tally-box" class="hidden w-full flex-1 min-h-0 flex flex-col mb-4 text-left bg-slate-900/70 border border-slate-700/70 rounded-2xl p-3.5 overflow-hidden">
+                    <div class="flex items-center justify-between mb-2.5 shrink-0">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-300">
+                            <i class="fa-solid fa-square-poll-vertical text-indigo-400 mr-1.5"></i> Vote Results
+                        </span>
+                        <span id="result-tie-badge" class="hidden text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 font-semibold">Tie-break</span>
+                    </div>
+                    <div id="result-tally-list" class="space-y-2 overflow-y-auto flex-1 min-h-0 pr-1"></div>
+                </div>
+
+                <div class="flex-1" id="result-spacer"></div>
+
+                <button id="result-next-btn" onclick="handlePostVote()" class="btn-join w-full py-4 rounded-2xl font-bold text-lg text-white shrink-0">
+                    Next Step
+                </button>
+            </div>
+        </div>
+
+        <!-- Leaderboard Card (Full-Screen Mobile Layout) -->
+        <div id="leaderboard-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/95 backdrop-blur-md flex flex-col p-4 sm:p-6 pt-16 overflow-hidden">
+            <div class="w-full max-w-2xl mx-auto h-full flex flex-col text-center">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-500/20 border border-amber-500/30 text-amber-400 text-3xl mb-3 mx-auto shrink-0">
+                    <i class="fa-solid fa-ranking-star"></i>
+                </div>
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-white mb-1 shrink-0">Leaderboard</h2>
+                <p class="text-slate-400 text-sm mb-4 shrink-0">Points before the next round starts</p>
+
+                <div id="leaderboard-list" class="space-y-2.5 mb-5 text-left overflow-y-auto flex-1 min-h-0 pr-1"></div>
+
+                <div id="lb-host-controls" class="shrink-0">
+                    <button onclick="startGame()" class="btn-create w-full py-4 rounded-2xl font-bold text-lg text-white flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-rotate-right"></i> Start New Round
+                    </button>
+                </div>
+                <div id="lb-waiting-msg" class="hidden shrink-0 py-3.5 px-4 rounded-2xl bg-slate-800/70 border border-slate-700 text-slate-300 text-sm">
+                    <i class="fa-solid fa-spinner fa-spin text-indigo-400 mr-2"></i> Waiting for host to start a new round...
+                </div>
+                <button id="lb-back-room-btn" type="button" onclick="backToRoom()"
+                    class="mt-2.5 shrink-0 w-full py-3.5 rounded-2xl font-bold text-base text-slate-200 bg-slate-800/90 hover:bg-slate-700 border border-slate-600/70 flex items-center justify-center gap-2 transition-colors">
+                    <i class="fa-solid fa-door-open"></i> <span id="lb-back-room-label">Back to Room</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Exit Confirmation Modal -->
+        <div id="exit-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="glass-card rounded-3xl p-6 w-full max-w-xs fade-in text-center border border-rose-500/30">
+                <div class="w-14 h-14 rounded-2xl bg-rose-500/20 border border-rose-500/30 text-rose-400 flex items-center justify-center text-2xl mx-auto mb-3">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                </div>
+                <h3 class="text-xl font-bold text-white mb-1">Exit Game?</h3>
+                <p class="text-slate-400 text-sm mb-5">Are you sure you want to leave and return to the home screen?</p>
+                <div class="grid grid-cols-2 gap-3">
+                    <button type="button" onclick="closeExitModal()" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm">Cancel</button>
+                    <button type="button" onclick="confirmExitGame()" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm">Yes, Exit</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Host: Rename Player Modal -->
+        <div id="rename-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="glass-card rounded-3xl p-6 w-full max-w-xs fade-in text-center border border-indigo-400/30">
+                <div class="w-14 h-14 rounded-2xl bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 flex items-center justify-center text-2xl mx-auto mb-3">
+                    <i class="fa-solid fa-pen-to-square"></i>
+                </div>
+                <h3 class="text-xl font-bold text-white mb-1">Edit Player Name</h3>
+                <p id="rename-modal-subtitle" class="text-slate-400 text-xs mb-4">Enter a new name for this player</p>
+                <form onsubmit="submitRenamePlayer(event)" class="space-y-4">
+                    <input type="text" id="rename-player-input" required maxlength="24" placeholder="New player name"
+                        class="w-full bg-slate-900 border border-slate-700 focus:border-indigo-500 rounded-xl py-3 px-4 text-sm text-white placeholder-slate-500 outline-none">
+                    <div class="grid grid-cols-2 gap-3">
+                        <button type="button" onclick="closeRenameModal()" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm">Cancel</button>
+                        <button type="submit" class="py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm">Save</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Host: Kick Player Confirmation Modal -->
+        <div id="kick-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="glass-card rounded-3xl p-6 w-full max-w-xs fade-in text-center border border-rose-500/30">
+                <div class="w-14 h-14 rounded-2xl bg-rose-500/20 border border-rose-500/30 text-rose-400 flex items-center justify-center text-2xl mx-auto mb-3">
+                    <i class="fa-solid fa-user-xmark"></i>
+                </div>
+                <h3 class="text-xl font-bold text-white mb-1">Remove Player?</h3>
+                <p id="kick-modal-subtitle" class="text-slate-400 text-sm mb-5">Remove this player from the room?</p>
+                <div class="grid grid-cols-2 gap-3">
+                    <button type="button" onclick="closeKickModal()" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm">Cancel</button>
+                    <button type="button" onclick="confirmKickPlayer()" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm">Remove</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Room Leaderboard Modal -->
+        <div id="leaderboard-modal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="glass-card rounded-3xl p-6 w-full max-w-md fade-in border border-amber-400/30">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/30 text-amber-300 flex items-center justify-center">
+                            <i class="fa-solid fa-trophy"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-bold text-white leading-tight">Room Leaderboard</h3>
+                            <p class="text-xs text-slate-400">Live points standings</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="closeLeaderboardModal()" class="text-slate-400 hover:text-white px-2.5 py-1.5 rounded-xl hover:bg-white/10 transition-colors">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+
+                <div id="modal-leaderboard-list" class="space-y-2.5 max-h-72 overflow-y-auto mb-4"></div>
+
+                <button type="button" onclick="closeLeaderboardModal()" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-sm transition-colors">
+                    Close
+                </button>
+            </div>
+        </div>
+
+        <!-- Status Message Toast -->
+        <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 glass-card px-5 py-3 rounded-2xl border border-slate-600/50 text-sm font-medium text-white shadow-2xl hidden z-50 flex items-center gap-3 whitespace-nowrap">
+            <i id="toast-icon" class="fa-solid fa-circle-info text-indigo-400"></i>
+            <span id="toast-message">Message</span>
+        </div>
+
+    </main>
+
+    <script>
+        const roomThemes = [
+            { name: 'Crimson', bg: '#260b14', grad: 'radial-gradient(circle at 20% 20%, rgba(225, 29, 72, 0.35) 0%, transparent 60%)', border: 'rgba(244, 63, 94, 0.5)', cover: 'linear-gradient(135deg, #4c0519 0%, #881337 50%, #1e1b4b 100%)', hex: '#f43f5e' },
+            { name: 'Ocean',   bg: '#08182b', grad: 'radial-gradient(circle at 20% 20%, rgba(14, 165, 233, 0.35) 0%, transparent 60%)', border: 'rgba(56, 189, 248, 0.5)', cover: 'linear-gradient(135deg, #082f49 0%, #0369a1 50%, #0f172a 100%)', hex: '#38bdf8' },
+            { name: 'Emerald', bg: '#07211a', grad: 'radial-gradient(circle at 20% 20%, rgba(16, 185, 129, 0.35) 0%, transparent 60%)', border: 'rgba(52, 211, 153, 0.5)', cover: 'linear-gradient(135deg, #022c22 0%, #047857 50%, #0f172a 100%)', hex: '#34d399' },
+            { name: 'Violet',  bg: '#1c0f2b', grad: 'radial-gradient(circle at 20% 20%, rgba(139, 92, 246, 0.35) 0%, transparent 60%)', border: 'rgba(167, 139, 250, 0.5)', cover: 'linear-gradient(135deg, #2e1065 0%, #6d28d9 50%, #0f172a 100%)', hex: '#a78bfa' },
+            { name: 'Amber',   bg: '#261705', grad: 'radial-gradient(circle at 20% 20%, rgba(245, 158, 11, 0.35) 0%, transparent 60%)', border: 'rgba(251, 191, 36, 0.5)', cover: 'linear-gradient(135deg, #451a03 0%, #b45309 50%, #0f172a 100%)', hex: '#fbbf24' },
+            { name: 'Teal',    bg: '#062124', grad: 'radial-gradient(circle at 20% 20%, rgba(20, 184, 166, 0.35) 0%, transparent 60%)', border: 'rgba(45, 212, 191, 0.5)', cover: 'linear-gradient(135deg, #042f2e 0%, #0f766e 50%, #0f172a 100%)', hex: '#2dd4bf' }
+        ];
+
+        let currentRoomTheme = null;
+        let selectedImposters = 1;
+        let selectedClueMode = 'hint';
+        let selectedMatchMode = 'until_found';
+        let isHost = false;
+        let currentPlayerName = '';
+        let players = [];
+        let demoAsImposter = false;
+        let hasViewedWord = false;
+        let remainingImposters = 1;
+        let selectedVotePlayer = null;
+        let lastVoteWasFinal = false;
+        let isSingleMode = false;
+        let singlePlayers = [];
+        let singleCurrentIndex = 0;
+
+        // Real-time online room state (synced via server.py)
+        let currentRoomCode = '';
+        let currentHostName = '';
+        let currentRoomVersion = -1;
+        let roomPollTimer = null;
+        let countdownUiTimer = null;
+        let startCountdownUiTimer = null;
+        let lastKnownPhase = '';
+        let lastKnownRoundNumber = 0;
+        let lastKnownVoteCycle = -1;
+        let lastRenderedPlayerNames = [];
+        let hasPressedGotIt = false;
+        let currentMySecret = null;
+        let lastVoteResult = null;
+        let readyCount = 0;
+        let localDraftVote = null;
+        let myConfirmedVote = null;
+        let confirmedVotesCount = 0;
+        let activePlayersCount = 0;
+        let amEliminated = false;
+        let currentVoteTally = {};
+        let currentVoteWasTie = false;
+        let localBackToLobby = false;
+        let currentPlayerId = '';
+        let renameTargetPlayer = null;
+        let kickTargetPlayer = null;
+
+        function toggleReconnectInfo(event) {
+            if (event) event.stopPropagation();
+            const pop = document.getElementById('reconnect-info-popover');
+            if (pop) pop.classList.toggle('hidden');
+        }
+
+        document.addEventListener('click', (e) => {
+            const pop = document.getElementById('reconnect-info-popover');
+            const btn = document.getElementById('reconnect-info-btn');
+            if (!pop || pop.classList.contains('hidden')) return;
+            if (!pop.contains(e.target) && (!btn || !btn.contains(e.target))) {
+                pop.classList.add('hidden');
+            }
+        });
+
+        function setJoinMode(mode) {
+            const isReconnect = mode === 'reconnect';
+            const joinForm = document.getElementById('join-room-form');
+            const recForm = document.getElementById('reconnect-room-form');
+            const tabJoin = document.getElementById('tab-join-btn');
+            const tabRec = document.getElementById('tab-reconnect-btn');
+            const heading = document.getElementById('join-card-heading');
+            const icon = document.getElementById('join-card-icon');
+            const pop = document.getElementById('reconnect-info-popover');
+            if (pop) pop.classList.add('hidden');
+
+            if (joinForm) joinForm.classList.toggle('hidden', isReconnect);
+            if (recForm) recForm.classList.toggle('hidden', !isReconnect);
+            if (heading) heading.textContent = isReconnect ? 'Reconnect' : 'Join Room';
+            if (icon) {
+                icon.className = isReconnect
+                    ? 'fa-solid fa-rotate text-emerald-400'
+                    : 'fa-solid fa-right-to-bracket text-indigo-400';
+            }
+            if (tabJoin && tabRec) {
+                if (isReconnect) {
+                    tabRec.className = 'h-10 rounded-lg text-xs sm:text-sm font-bold bg-emerald-600 text-white shadow transition-colors flex items-center justify-center gap-1.5';
+                    tabJoin.className = 'h-10 rounded-lg text-xs sm:text-sm font-bold text-slate-400 hover:text-white transition-colors flex items-center justify-center gap-1.5';
+                } else {
+                    tabJoin.className = 'h-10 rounded-lg text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow transition-colors flex items-center justify-center gap-1.5';
+                    tabRec.className = 'h-10 rounded-lg text-xs sm:text-sm font-bold text-slate-400 hover:text-white transition-colors flex items-center justify-center gap-1.5';
+                }
+            }
+        }
+
+        function copyTextValue(val, label = 'Copied') {
+            const tempInput = document.createElement('input');
+            tempInput.value = val;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast(`${label}: ${val}`, 'success');
+        }
+
+        function openRenameModalByIndex(idx) {
+            const target = players[idx];
+            if (!target || !isHost) return;
+            renameTargetPlayer = { id: target.id, name: target.name };
+            document.getElementById('rename-modal-subtitle').textContent = `Rename "${target.name}"`;
+            const input = document.getElementById('rename-player-input');
+            input.value = target.name;
+            document.getElementById('rename-modal').classList.remove('hidden');
+            setTimeout(() => { input.focus(); input.select(); }, 50);
+        }
+
+        function closeRenameModal() {
+            renameTargetPlayer = null;
+            document.getElementById('rename-modal').classList.add('hidden');
+        }
+
+        async function submitRenamePlayer(event) {
+            event.preventDefault();
+            if (!renameTargetPlayer || !currentRoomCode || !isHost) return;
+            const newName = document.getElementById('rename-player-input').value.trim();
+            if (!newName) {
+                showToast('Name cannot be empty!', 'info');
+                return;
+            }
+            try {
+                const res = await fetch(`/api/rooms/${encodeURIComponent(currentRoomCode)}/rename_player`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        playerId: currentPlayerId,
+                        player: currentPlayerName,
+                        targetId: renameTargetPlayer.id,
+                        targetName: renameTargetPlayer.name,
+                        newName
+                    })
+                });
+                const data = await res.json();
+                if (!data.ok) {
+                    showToast(data.error || 'Could not rename player.', 'info');
+                    return;
+                }
+                closeRenameModal();
+                showToast(`Name updated to "${newName}"!`, 'success');
+                applyRoomState(data.room, false);
+            } catch (err) {
+                showToast('Server connection failed!', 'info');
+            }
+        }
+
+        function openKickModalById(targetId) {
+            const target = players.find(p => p.id === targetId);
+            if (!target || !isHost) return;
+            kickTargetPlayer = { id: target.id, name: target.name };
+            document.getElementById('kick-modal-subtitle').innerHTML = `Are you sure you want to remove <strong class="text-white">${escapeHtml(target.name)}</strong> from the room?`;
+            document.getElementById('kick-modal').classList.remove('hidden');
+        }
+
+        function closeKickModal() {
+            kickTargetPlayer = null;
+            document.getElementById('kick-modal').classList.add('hidden');
+        }
+
+        async function confirmKickPlayer() {
+            if (!kickTargetPlayer || !currentRoomCode || !isHost) return;
+            const removedName = kickTargetPlayer.name;
+            try {
+                const res = await fetch(`/api/rooms/${encodeURIComponent(currentRoomCode)}/kick_player`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        playerId: currentPlayerId,
+                        player: currentPlayerName,
+                        targetId: kickTargetPlayer.id,
+                        targetName: kickTargetPlayer.name
+                    })
+                });
+                const data = await res.json();
+                if (!data.ok) {
+                    showToast(data.error || 'Could not remove player.', 'info');
+                    return;
+                }
+                closeKickModal();
+                showToast(`${removedName} removed from room.`, 'info');
+                applyRoomState(data.room, false);
+            } catch (err) {
+                showToast('Server connection failed!', 'info');
+            }
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? '').replace(/[&<>"']/g, ch => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            }[ch]));
+        }
+
+        let roomSocket = null;
+        let wsPingTimer = null;
+        let wsReconnectTimer = null;
+        let wsReconnectAttempts = 0;
+        let isExplicitLeaving = false;
+        const SESSION_KEY = 'imposter_active_session';
+
+        function saveRoomSession() {
+            try {
+                if (currentRoomCode && currentPlayerId && !isSingleMode) {
+                    sessionStorage.setItem(SESSION_KEY, JSON.stringify({
+                        code: currentRoomCode,
+                        playerId: currentPlayerId,
+                        playerName: currentPlayerName
+                    }));
+                }
+            } catch (e) {}
+        }
+
+        function clearRoomSession() {
+            try {
+                sessionStorage.removeItem(SESSION_KEY);
+            } catch (e) {}
+        }
+
+        function stopRoomPolling() {
+            if (roomPollTimer) {
+                clearInterval(roomPollTimer);
+                roomPollTimer = null;
+            }
+            if (wsPingTimer) {
+                clearInterval(wsPingTimer);
+                wsPingTimer = null;
+            }
+            if (wsReconnectTimer) {
+                clearTimeout(wsReconnectTimer);
+                wsReconnectTimer = null;
+            }
+            if (roomSocket) {
+                const ws = roomSocket;
+                roomSocket = null;
+                try { ws.onclose = null; ws.onerror = null; ws.onmessage = null; ws.close(1000); } catch (e) {}
+            }
+            if (countdownUiTimer) {
+                clearInterval(countdownUiTimer);
+                countdownUiTimer = null;
+            }
+            if (startCountdownUiTimer) {
+                clearInterval(startCountdownUiTimer);
+                startCountdownUiTimer = null;
+            }
+        }
+
+        function startFallbackPolling(intervalMs = 1500) {
+            if (roomPollTimer) clearInterval(roomPollTimer);
+            if (!currentRoomCode || isSingleMode) return;
+            roomPollTimer = setInterval(pollRoomState, intervalMs);
+        }
+
+        function connectRoomWebSocket() {
+            if (!currentRoomCode || isSingleMode || isExplicitLeaving) return;
+            if (!('WebSocket' in window)) {
+                startFallbackPolling(1000);
+                return;
+            }
+            if (roomSocket) {
+                const old = roomSocket;
+                roomSocket = null;
+                try { old.onclose = null; old.onerror = null; old.onmessage = null; old.close(1000); } catch (e) {}
+            }
+            const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const qs = new URLSearchParams({
+                playerId: currentPlayerId || '',
+                player: currentPlayerName || ''
+            });
+            const url = `${proto}//${window.location.host}/ws/rooms/${encodeURIComponent(currentRoomCode)}?${qs.toString()}`;
+            let ws;
+            try {
+                ws = new WebSocket(url);
+            } catch (e) {
+                startFallbackPolling(1200);
+                return;
+            }
+            roomSocket = ws;
+
+            ws.onopen = () => {
+                if (roomSocket !== ws) return;
+                wsReconnectAttempts = 0;
+                // Stop rapid HTTP polling while WebSocket is live (keep lightweight ping for cloud proxies)
+                if (roomPollTimer) {
+                    clearInterval(roomPollTimer);
+                    roomPollTimer = null;
+                }
+                if (wsPingTimer) clearInterval(wsPingTimer);
+                wsPingTimer = setInterval(() => {
+                    if (roomSocket === ws && ws.readyState === WebSocket.OPEN) {
+                        try { ws.send('ping'); } catch (e) {}
+                    }
+                }, 20000);
+            };
+
+            ws.onmessage = (event) => {
+                if (roomSocket !== ws || event.data === 'pong') return;
+                try {
+                    const msg = JSON.parse(event.data);
+                    if (msg.type === 'room_state' && msg.room) {
+                        applyRoomState(msg.room, false);
+                    } else if (msg.type === 'kicked') {
+                        stopRoomPolling();
+                        showToast(msg.error || 'You were removed from the room.', 'info');
+                        leaveRoom(true);
+                    } else if (msg.type === 'room_closed') {
+                        stopRoomPolling();
+                        showToast(msg.error || 'Room was closed.', 'info');
+                        leaveRoom(true);
+                    }
+                } catch (e) {}
+            };
+
+            ws.onerror = () => {
+                // onclose will handle fallback polling & reconnect
+            };
+
+            ws.onclose = () => {
+                if (roomSocket !== ws) return;
+                roomSocket = null;
+                if (wsPingTimer) {
+                    clearInterval(wsPingTimer);
+                    wsPingTimer = null;
+                }
+                if (!currentRoomCode || isSingleMode || isExplicitLeaving) return;
+                startFallbackPolling(1500);
+                const delay = Math.min(10000, 1000 * Math.pow(1.5, wsReconnectAttempts++));
+                if (wsReconnectTimer) clearTimeout(wsReconnectTimer);
+                wsReconnectTimer = setTimeout(connectRoomWebSocket, delay);
+            };
+        }
+
+        function startRoomPolling() {
+            stopRoomPolling();
+            isExplicitLeaving = false;
+            if (!currentRoomCode || isSingleMode) return;
+            saveRoomSession();
+            connectRoomWebSocket();
+        }
+
+        async function pollRoomState() {
+            if (!currentRoomCode || isSingleMode) return;
+            try {
+                const qs = new URLSearchParams({
+                    player: currentPlayerName,
+                    playerId: currentPlayerId || ''
+                });
+                const res = await fetch(`/api/rooms/${encodeURIComponent(currentRoomCode)}?${qs.toString()}`);
+                if (res.status === 403) {
+                    const errData = await res.json().catch(() => ({}));
+                    stopRoomPolling();
+                    showToast(errData.error || 'You were removed from the room.', 'info');
+                    leaveRoom(true);
+                    return;
+                }
+                if (res.status === 404) {
+                    stopRoomPolling();
+                    showToast('Room was closed.', 'info');
+                    leaveRoom(true);
+                    return;
+                }
+                const data = await res.json();
+                if (data.ok && data.room) {
+                    applyRoomState(data.room, false);
+                }
+            } catch (err) {
+                // Ignore transient network hiccups during polling
+            }
+        }
+
+        function applyRoomState(room, isInitial) {
+            if (room.myPlayerId) {
+                currentPlayerId = room.myPlayerId;
+            }
+            if (room.myName && currentPlayerName && room.myName !== currentPlayerName) {
+                currentPlayerName = room.myName;
+                if (!isInitial) {
+                    showToast(`Your name was changed to "${room.myName}"!`, 'info');
+                }
+            } else if (room.myName && !currentPlayerName) {
+                currentPlayerName = room.myName;
+            }
+            if (room.code && room.myPlayerId && !isSingleMode) {
+                currentRoomCode = room.code;
+                saveRoomSession();
+            }
+
+            const newNames = room.players.map(p => p.name);
+            if (!isInitial && lastRenderedPlayerNames.length > 0 && room.players.length !== lastRenderedPlayerNames.length) {
+                const joined = newNames.filter(n => !lastRenderedPlayerNames.includes(n));
+                const left = lastRenderedPlayerNames.filter(n => !newNames.includes(n));
+                joined.forEach(n => {
+                    if (n.toLowerCase() !== currentPlayerName.toLowerCase()) {
+                        showToast(`${n} joined the room!`, 'success');
+                    }
+                });
+                left.forEach(n => {
+                    if (n.toLowerCase() !== currentPlayerName.toLowerCase()) {
+                        showToast(`${n} left the room.`, 'info');
+                    }
+                });
+            }
+            lastRenderedPlayerNames = newNames;
+
+            const prevHostName = currentHostName;
+            const versionChanged = room.version !== currentRoomVersion || isInitial;
+            currentRoomVersion = room.version;
+            currentRoomCode = room.code;
+            currentHostName = room.host;
+            isHost = !!room.isHost;
+
+            if (!isInitial && prevHostName && room.host && room.host.toLowerCase() !== prevHostName.toLowerCase()) {
+                if (room.host.toLowerCase() === currentPlayerName.toLowerCase()) {
+                    showToast('You are now the Room Host!', 'success');
+                } else {
+                    showToast(`${room.host} is now the Room Host.`, 'info');
+                }
+            }
+            selectedImposters = room.settings.imposters;
+            selectedClueMode = room.settings.clueMode;
+            selectedMatchMode = room.settings.matchMode;
+            currentRoomTheme = room.theme;
+            players = room.players;
+            remainingImposters = room.remainingImposters;
+            selectedVotePlayer = room.selectedVotePlayer;
+            lastVoteResult = room.lastVoteResult;
+            currentMySecret = room.mySecret;
+            readyCount = (room.readyPlayers || []).length;
+            myConfirmedVote = room.myConfirmedVote || null;
+            confirmedVotesCount = room.confirmedVotesCount || 0;
+            activePlayersCount = room.activePlayersCount || players.filter(p => !p.isEliminated).length;
+            amEliminated = !!room.amEliminated;
+            currentVoteTally = room.voteTally || {};
+            currentVoteWasTie = !!room.wasTie;
+
+            const voteCycleChanged = (room.voteCycle ?? 0) !== lastKnownVoteCycle;
+            if (voteCycleChanged) {
+                lastKnownVoteCycle = room.voteCycle ?? 0;
+                localDraftVote = null;
+            }
+            if (myConfirmedVote) {
+                localDraftVote = myConfirmedVote;
+            }
+
+            if (room.roundNumber !== lastKnownRoundNumber) {
+                lastKnownRoundNumber = room.roundNumber;
+                localBackToLobby = false;
+                hasViewedWord = false;
+                hasPressedGotIt = false;
+                document.getElementById('reveal-cover').classList.remove('revealed');
+                document.getElementById('cover-got-it-btn').classList.add('hidden');
+                document.getElementById('got-it-label').textContent = 'Got It';
+                document.getElementById('cover-title').textContent = 'Press & Hold';
+                document.getElementById('cover-subtitle').textContent = 'Press and hold anywhere on the screen to reveal your secret word.';
+                document.getElementById('pass-turn-banner').classList.add('hidden');
+            }
+
+            if (currentRoomTheme) applyTheme(currentRoomTheme);
+            document.getElementById('display-room-code').textContent = room.code;
+
+            // Keep hasPressedGotIt in sync if server already knows this player pressed Got It
+            if ((room.readyPlayers || []).some(n => n.toLowerCase() === currentPlayerName.toLowerCase())) {
+                hasPressedGotIt = true;
+            }
+
+            let effectiveView = room.phase;
+            if (!isSingleMode && room.phase === 'leaderboard' && localBackToLobby) {
+                effectiveView = 'lobby';
+            } else if (!isSingleMode && (room.phase === 'game' || room.phase === 'voting')) {
+                if (myConfirmedVote || amEliminated) {
+                    effectiveView = 'vote-wait';
+                } else if (hasPressedGotIt || room.phase === 'voting') {
+                    // As soon as player presses Got It, go straight to Voting!
+                    effectiveView = 'voting';
+                } else {
+                    effectiveView = 'game';
+                }
+            }
+            const viewChanged = effectiveView !== lastKnownPhase || isInitial;
+            lastKnownPhase = effectiveView;
+
+            if (room.phase === 'starting') {
+                if (viewChanged) {
+                    startSyncedStartCountdown(room.startCountdownRemaining ?? 3, room.roundNumber || 1);
+                }
+                return;
+            } else if (startCountdownUiTimer) {
+                clearInterval(startCountdownUiTimer);
+                startCountdownUiTimer = null;
+            }
+
+            if (room.phase === 'countdown') {
+                if (viewChanged) {
+                    startSyncedCountdown(room.countdownRemaining ?? 3);
+                }
+                return;
+            } else if (countdownUiTimer) {
+                clearInterval(countdownUiTimer);
+                countdownUiTimer = null;
+            }
+
+            if (viewChanged) {
+                openView(effectiveView);
+                if (room.phase === 'result') renderVoteResultFromState();
+            } else if (versionChanged) {
+                if (effectiveView === 'lobby') updateLobbyUI();
+                if (effectiveView === 'game') updateGameReadyUI();
+                if (effectiveView === 'voting') renderVotingList();
+                if (effectiveView === 'vote-wait') renderVoteWaitList();
+                if (effectiveView === 'result') renderVoteResultFromState();
+                if (effectiveView === 'leaderboard') renderLeaderboard();
+            }
+
+            const lbModal = document.getElementById('leaderboard-modal');
+            if (lbModal && !lbModal.classList.contains('hidden') && versionChanged) {
+                renderLeaderboardModalList();
+            }
+        }
+
+        function startSyncedStartCountdown(remainingSec, roundNum) {
+            const labelEl = document.getElementById('start-countdown-label');
+            const numEl = document.getElementById('start-countdown-number');
+            if (labelEl) labelEl.textContent = `Round ${roundNum} Starting`;
+            let deadline = Date.now() + Math.max(0, remainingSec) * 1000;
+            const updateNum = () => {
+                const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+                numEl.textContent = left > 0 ? left : 'GO!';
+            };
+            updateNum();
+            openView('start-countdown');
+            if (startCountdownUiTimer) clearInterval(startCountdownUiTimer);
+            startCountdownUiTimer = setInterval(() => {
+                updateNum();
+                if (Date.now() >= deadline) {
+                    clearInterval(startCountdownUiTimer);
+                    startCountdownUiTimer = null;
+                    pollRoomState();
+                }
+            }, 150);
+        }
+
+        function startSyncedCountdown(remainingSec) {
+            document.getElementById('voted-out-name').textContent = selectedVotePlayer || '---';
+            const tallyEl = document.getElementById('voted-out-tally');
+            if (tallyEl) {
+                const cnt = selectedVotePlayer && currentVoteTally[selectedVotePlayer] ? currentVoteTally[selectedVotePlayer] : 0;
+                if (cnt > 0) {
+                    tallyEl.classList.remove('hidden');
+                    tallyEl.textContent = currentVoteWasTie
+                        ? `Tie-break (${cnt} ${cnt === 1 ? 'vote' : 'votes'} each)`
+                        : `Received ${cnt} ${cnt === 1 ? 'vote' : 'votes'}`;
+                } else {
+                    tallyEl.classList.add('hidden');
+                }
+            }
+            const numEl = document.getElementById('countdown-number');
+            let deadline = Date.now() + Math.max(0, remainingSec) * 1000;
+            const updateNum = () => {
+                const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+                numEl.textContent = left > 0 ? left : '!';
+            };
+            updateNum();
+            openView('countdown');
+            if (countdownUiTimer) clearInterval(countdownUiTimer);
+            countdownUiTimer = setInterval(() => {
+                updateNum();
+                if (Date.now() >= deadline) {
+                    clearInterval(countdownUiTimer);
+                    countdownUiTimer = null;
+                    pollRoomState();
+                }
+            }, 200);
+        }
+
+        function updateGameReadyUI() {
+            const topBadge = document.getElementById('game-top-badge');
+            const gotItLabel = document.getElementById('got-it-label');
+            const passBanner = document.getElementById('pass-turn-banner');
+            if (!isSingleMode && currentRoomCode) {
+                topBadge.innerHTML = `<i class="fa-solid fa-shield-halved mr-1"></i> Round ${lastKnownRoundNumber || 1}`;
+                gotItLabel.textContent = 'Got It';
+                passBanner.classList.add('hidden');
+            }
+        }
+
+        const wordBank = [
+            { word: 'Mango', hint: 'Fruit', similar: 'Pineapple' },
+            { word: 'Cricket', hint: 'Sport', similar: 'Baseball' },
+            { word: 'Ocean', hint: 'Nature', similar: 'Lake' },
+            { word: 'Bicycle', hint: 'Vehicle', similar: 'Scooter' },
+            { word: 'Pizza', hint: 'Food', similar: 'Burger' },
+            { word: 'Inception', hint: 'Movie', similar: 'Tenet' },
+            { word: 'Titanic', hint: 'Movie', similar: 'Poseidon' },
+            { word: 'Football', hint: 'Sport', similar: 'Futsal' },
+            { word: 'Badminton', hint: 'Sport', similar: 'Squash' },
+            { word: 'Helicopter', hint: 'Vehicle', similar: 'Drone' },
+            { word: 'Violin', hint: 'Instrument', similar: 'Cello' },
+            { word: 'Dhaka', hint: 'City', similar: 'Kolkata' },
+            { word: 'Japan', hint: 'Country', similar: 'South Korea' },
+            { word: 'Sundarbans', hint: 'Forest', similar: 'Mekong Delta' }
+        ];
+        let currentRoundWord = wordBank[0];
+        let excelWordsLoaded = false;
+        let singleUsedWordKeys = new Set();
+        let singleLastCategory = null;
+        let wordBankByCategory = {};
+
+        async function loadWordBankFromExcel() {
+            try {
+                const res = await fetch('/api/words');
+                const data = await res.json();
+                if (data.ok && Array.isArray(data.words) && data.words.length > 0) {
+                    wordBank.length = 0;
+                    wordBankByCategory = {};
+                    data.words.forEach(item => {
+                        wordBank.push(item);
+                        const cat = item.category || item.hint || 'General';
+                        if (!wordBankByCategory[cat]) wordBankByCategory[cat] = [];
+                        wordBankByCategory[cat].push(item.word);
+                    });
+                    excelWordsLoaded = true;
+                }
+            } catch (err) {
+                // Keep built-in fallback wordBank if server API is unavailable
+            }
+        }
+
+        function pickNextSingleWord() {
+            let available = wordBank.filter(w => !singleUsedWordKeys.has(`${(w.hint || '').toLowerCase()}||${(w.word || '').toLowerCase()}`));
+            if (available.length === 0) {
+                singleUsedWordKeys.clear();
+                available = [...wordBank];
+            }
+            const diffCat = available.filter(w => w.hint !== singleLastCategory);
+            const pool = diffCat.length > 0 ? diffCat : available;
+            const cats = [...new Set(pool.map(w => w.hint))];
+            const chosenCat = cats[Math.floor(Math.random() * cats.length)];
+            const inCat = pool.filter(w => w.hint === chosenCat);
+            const chosen = inCat[Math.floor(Math.random() * inCat.length)];
+            singleUsedWordKeys.add(`${(chosen.hint || '').toLowerCase()}||${(chosen.word || '').toLowerCase()}`);
+            singleLastCategory = chosen.hint;
+
+            const sameCatList = wordBankByCategory[chosen.hint] || [];
+            const others = sameCatList.filter(w => w.toLowerCase() !== chosen.word.toLowerCase());
+            const similar = others.length > 0
+                ? others[Math.floor(Math.random() * others.length)]
+                : (chosen.similar || chosen.hint);
+
+            return { word: chosen.word, hint: chosen.hint, category: chosen.hint, similar };
+        }
+
+        loadWordBankFromExcel();
+
+        function assignNewRoomTheme() {
+            currentRoomTheme = roomThemes[Math.floor(Math.random() * roomThemes.length)];
+            applyTheme(currentRoomTheme);
+        }
+
+        function applyTheme(theme) {
+            const revealCover = document.getElementById('reveal-cover');
+            const badge = document.getElementById('room-color-badge');
+            if (!theme) {
+                document.body.style.backgroundColor = '#0b0f19';
+                document.body.style.backgroundImage = 'radial-gradient(circle at 15% 25%, rgba(225, 29, 72, 0.15) 0%, transparent 40%), radial-gradient(circle at 85% 75%, rgba(79, 70, 229, 0.15) 0%, transparent 40%)';
+                return;
+            }
+            document.body.style.backgroundColor = theme.bg;
+            document.body.style.backgroundImage = theme.grad;
+            if (revealCover) {
+                revealCover.style.background = theme.cover;
+                revealCover.style.borderBottomColor = theme.hex;
+            }
+            if (badge) {
+                badge.style.color = theme.hex;
+                badge.style.borderColor = theme.border;
+                badge.style.backgroundColor = 'rgba(0,0,0,0.3)';
+                badge.innerHTML = `<i class="fa-solid fa-circle text-[8px] animate-pulse"></i> Theme: ${theme.name}`;
+            }
+        }
+
+        function openExitModal() {
+            document.getElementById('exit-modal').classList.remove('hidden');
+        }
+        function closeExitModal() {
+            document.getElementById('exit-modal').classList.add('hidden');
+        }
+        function confirmExitGame() {
+            closeExitModal();
+            leaveRoom();
+        }
+
+        function leaveRoom(skipServerNotify = false) {
+            isExplicitLeaving = true;
+            if (!skipServerNotify && !isSingleMode && currentRoomCode && (currentPlayerName || currentPlayerId)) {
+                fetch(`/api/rooms/${encodeURIComponent(currentRoomCode)}/leave`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ player: currentPlayerName, playerId: currentPlayerId })
+                }).catch(() => {});
+            }
+            stopRoomPolling();
+            clearRoomSession();
+            currentRoomCode = '';
+            currentHostName = '';
+            currentPlayerId = '';
+            currentRoomVersion = -1;
+            lastKnownPhase = '';
+            lastKnownRoundNumber = 0;
+            lastKnownVoteCycle = -1;
+            lastRenderedPlayerNames = [];
+            hasPressedGotIt = false;
+            currentMySecret = null;
+            lastVoteResult = null;
+            localDraftVote = null;
+            myConfirmedVote = null;
+            confirmedVotesCount = 0;
+            activePlayersCount = 0;
+            amEliminated = false;
+            currentVoteTally = {};
+            currentVoteWasTie = false;
+            localBackToLobby = false;
+            currentRoomTheme = null;
+            isSingleMode = false;
+            players = [];
+            closeRenameModal();
+            closeKickModal();
+            applyTheme(null);
+            openView('home');
+        }
+
+        function openView(view) {
+            const views = ['home', 'create', 'join', 'single', 'lobby', 'start-countdown', 'game', 'voting', 'vote-wait', 'countdown', 'result', 'leaderboard'];
+            views.forEach(v => {
+                const el = document.getElementById(`${v}-card`);
+                if (el) el.classList.add('hidden');
+            });
+
+            const brandHeader = document.getElementById('brand-header');
+            const topLbBtn = document.getElementById('top-leaderboard-btn');
+            const topExitBtn = document.getElementById('top-exit-btn');
+            const roomViews = ['lobby', 'voting', 'vote-wait', 'countdown', 'result', 'leaderboard'];
+
+            if (topLbBtn) {
+                if (roomViews.includes(view)) topLbBtn.classList.remove('hidden');
+                else topLbBtn.classList.add('hidden');
+            }
+            if (topExitBtn) {
+                if (['voting', 'vote-wait', 'countdown', 'result', 'leaderboard'].includes(view)) topExitBtn.classList.remove('hidden');
+                else topExitBtn.classList.add('hidden');
+            }
+
+            if (['home', 'join'].includes(view)) {
+                brandHeader.classList.remove('hidden');
+                applyTheme(null);
+            } else {
+                brandHeader.classList.add('hidden');
+                if (view === 'create' || view === 'single') {
+                    applyTheme(null);
+                } else if (currentRoomTheme) {
+                    applyTheme(currentRoomTheme);
+                }
+            }
+
+            const target = document.getElementById(`${view}-card`);
+            if (target) target.classList.remove('hidden');
+
+            if (view === 'single') renderSinglePlayerList();
+            if (view === 'lobby') updateLobbyUI();
+            if (view === 'game') renderSecretCard();
+            if (view === 'voting') renderVotingList();
+            if (view === 'vote-wait') renderVoteWaitList();
+            if (view === 'leaderboard') renderLeaderboard();
+        }
+
+        function selectImposters(count) {
+            selectedImposters = count;
+            [1, 2, 3].forEach(n => {
+                const btn = document.getElementById(`imp-btn-${n}`);
+                if (!btn) return;
+                btn.className = n === count
+                    ? 'setting-btn-base !h-12 !text-base bg-rose-600/20 border-rose-500 text-white'
+                    : 'setting-btn-base !h-12 !text-base bg-slate-900/70 border-slate-700 text-slate-400 hover:border-slate-500 hover:text-white';
+            });
+        }
+
+        function selectClueMode(mode) {
+            selectedClueMode = mode;
+            const hintBtn = document.getElementById('clue-btn-hint');
+            const similarBtn = document.getElementById('clue-btn-similar');
+            if (mode === 'hint') {
+                hintBtn.className = 'setting-btn-base !h-12 !text-sm px-2 bg-amber-500/20 border-amber-400 text-white';
+                similarBtn.className = 'setting-btn-base !h-12 !text-sm px-2 bg-slate-900/70 border-slate-700 text-slate-400 hover:border-slate-500 hover:text-white';
+            } else {
+                similarBtn.className = 'setting-btn-base !h-12 !text-sm px-2 bg-amber-500/20 border-amber-400 text-white';
+                hintBtn.className = 'setting-btn-base !h-12 !text-sm px-2 bg-slate-900/70 border-slate-700 text-slate-400 hover:border-slate-500 hover:text-white';
+            }
+        }
+
+        function selectMatchMode(mode) {
+            selectedMatchMode = mode;
+            const untilBtn = document.getElementById('match-btn-until_found');
+            const singleBtn = document.getElementById('match-btn-single_vote');
+            if (mode === 'until_found') {
+                untilBtn.className = 'setting-btn-base !h-12 !text-sm px-2 bg-indigo-500/20 border-indigo-400 text-white';
+                singleBtn.className = 'setting-btn-base !h-12 !text-sm px-2 bg-slate-900/70 border-slate-700 text-slate-400 hover:border-slate-500 hover:text-white';
+            } else {
+                singleBtn.className = 'setting-btn-base !h-12 !text-sm px-2 bg-indigo-500/20 border-indigo-400 text-white';
+                untilBtn.className = 'setting-btn-base !h-12 !text-sm px-2 bg-slate-900/70 border-slate-700 text-slate-400 hover:border-slate-500 hover:text-white';
+            }
+        }
+
+        function selectSingleImposters(count) {
+            selectedImposters = count;
+            [1, 2, 3].forEach(n => {
+                const btn = document.getElementById(`s-imp-btn-${n}`);
+                if (!btn) return;
+                btn.className = n === count
+                    ? 'setting-btn-base !h-11 !text-sm bg-rose-600/20 border-rose-500 text-white'
+                    : 'setting-btn-base !h-11 !text-sm bg-slate-900/70 border-slate-700 text-slate-400 hover:border-slate-500 hover:text-white';
+            });
+        }
+
+        function selectSingleClueMode(mode) {
+            selectedClueMode = mode;
+            const hintBtn = document.getElementById('s-clue-btn-hint');
+            const similarBtn = document.getElementById('s-clue-btn-similar');
+            if (mode === 'hint') {
+                hintBtn.className = 'setting-btn-base !h-11 !text-xs px-1 bg-amber-500/20 border-amber-400 text-white';
+                similarBtn.className = 'setting-btn-base !h-11 !text-xs px-1 bg-slate-900/70 border-slate-700 text-slate-400 hover:border-slate-500 hover:text-white';
+            } else {
+                similarBtn.className = 'setting-btn-base !h-11 !text-xs px-1 bg-amber-500/20 border-amber-400 text-white';
+                hintBtn.className = 'setting-btn-base !h-11 !text-xs px-1 bg-slate-900/70 border-slate-700 text-slate-400 hover:border-slate-500 hover:text-white';
+            }
+        }
+
+        function selectSingleMatchMode(mode) {
+            selectedMatchMode = mode;
+            const untilBtn = document.getElementById('s-match-btn-until_found');
+            const singleBtn = document.getElementById('s-match-btn-single_vote');
+            if (mode === 'until_found') {
+                untilBtn.className = 'setting-btn-base !h-11 !text-xs px-1 bg-indigo-500/20 border-indigo-400 text-white';
+                singleBtn.className = 'setting-btn-base !h-11 !text-xs px-1 bg-slate-900/70 border-slate-700 text-slate-400 hover:border-slate-500 hover:text-white';
+            } else {
+                singleBtn.className = 'setting-btn-base !h-11 !text-xs px-1 bg-indigo-500/20 border-indigo-400 text-white';
+                untilBtn.className = 'setting-btn-base !h-11 !text-xs px-1 bg-slate-900/70 border-slate-700 text-slate-400 hover:border-slate-500 hover:text-white';
+            }
+        }
+
+        let toastTimeout;
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            const msg = document.getElementById('toast-message');
+            msg.textContent = message;
+            icon.className = type === 'success' 
+                ? 'fa-solid fa-circle-check text-emerald-400' 
+                : 'fa-solid fa-circle-info text-indigo-400';
+            toast.classList.remove('hidden');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => toast.classList.add('hidden'), 3000);
+        }
+
+        function renderSecretCard() {
+            const badge = document.getElementById('secret-badge');
+            const wordEl = document.getElementById('secret-word');
+            const extraEl = document.getElementById('secret-extra');
+
+            let showImposter = demoAsImposter;
+            let secretText = currentRoundWord.word;
+            let clueMode = selectedClueMode;
+            let clueText = clueMode === 'hint' ? currentRoundWord.hint : currentRoundWord.similar;
+
+            if (!isSingleMode && currentRoomCode && currentMySecret) {
+                showImposter = !!currentMySecret.isImposter;
+                if (showImposter) {
+                    clueMode = currentMySecret.clueMode || selectedClueMode;
+                    clueText = currentMySecret.clue || '';
+                } else {
+                    secretText = currentMySecret.word || '---';
+                }
+            }
+
+            if (showImposter) {
+                badge.textContent = 'IMPOSTER';
+                badge.className = 'inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs uppercase tracking-widest font-extrabold mb-5 bg-rose-500/20 text-rose-300 border border-rose-400/40';
+                wordEl.textContent = 'IMPOSTER';
+                wordEl.className = 'text-4xl sm:text-5xl font-black text-rose-400 mb-5 tracking-wider';
+                extraEl.classList.remove('hidden');
+                extraEl.innerHTML = clueMode === 'hint'
+                    ? `<i class="fa-solid fa-tag mr-1"></i> Category: <strong>${escapeHtml(clueText)}</strong>`
+                    : `<i class="fa-solid fa-clone mr-1"></i> Similar Word: <strong>${escapeHtml(clueText)}</strong>`;
+            } else {
+                badge.textContent = 'NORMAL PLAYER';
+                badge.className = 'inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs uppercase tracking-widest font-extrabold mb-5 bg-indigo-500/20 text-indigo-200 border border-indigo-400/30';
+                wordEl.textContent = secretText;
+                wordEl.className = 'text-4xl sm:text-5xl font-black bg-gradient-to-r from-white via-indigo-100 to-amber-200 bg-clip-text text-transparent mb-5 tracking-wide';
+                extraEl.classList.add('hidden');
+            }
+            updateGameReadyUI();
+        }
+
+        function updateLobbyUI() {
+            const listEl = document.getElementById('player-list');
+            const countEl = document.getElementById('player-count');
+            const hostControls = document.getElementById('host-controls');
+            const waitingMsg = document.getElementById('player-waiting-msg');
+            const summaryEl = document.getElementById('lobby-settings-summary');
+
+            const modeText = selectedClueMode === 'hint' ? 'Hint' : 'Similar Word';
+            const matchText = selectedMatchMode === 'until_found' ? 'Until Found' : '1st Vote';
+            const hostObj = players.find(p => p.isHost);
+            const displayHost = currentHostName || (hostObj ? hostObj.name : 'Host');
+
+            if (summaryEl) {
+                summaryEl.innerHTML = `
+                    <span class="px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700"><i class="fa-solid fa-crown text-amber-400 mr-1"></i> ${escapeHtml(displayHost)}</span>
+                    <span class="px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700"><i class="fa-solid fa-user-secret text-rose-400 mr-1"></i> ${selectedImposters}</span>
+                    <span class="px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700"><i class="fa-solid fa-lightbulb text-amber-300 mr-1"></i> ${modeText}</span>
+                    <span class="px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700"><i class="fa-solid fa-flag-checkered text-indigo-300 mr-1"></i> ${matchText}</span>
+                `;
+            }
+
+            countEl.textContent = `${players.length} ${players.length === 1 ? 'Player' : 'Players'}`;
+            listEl.innerHTML = players.map((p, idx) => {
+                const isMe = (p.id && currentPlayerId) ? (p.id === currentPlayerId) : (p.name.toLowerCase() === currentPlayerName.toLowerCase());
+                const isDisc = !!p.isDisconnected;
+                const hostBadge = p.isHost
+                    ? '<span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0"><i class="fa-solid fa-crown mr-1"></i>Host</span>'
+                    : '';
+                const discBadge = isDisc
+                    ? '<span class="text-[11px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40 shrink-0"><i class="fa-solid fa-wifi mr-1"></i>Disconnected</span>'
+                    : '';
+                const hostBtns = isHost
+                    ? `<div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" onclick="openRenameModalByIndex(${idx})" title="Edit Name"
+                            class="w-8 h-8 rounded-lg bg-slate-700/70 hover:bg-indigo-600/70 border border-slate-600/70 text-slate-200 hover:text-white flex items-center justify-center text-xs transition-colors">
+                            <i class="fa-solid fa-pen"></i>
+                        </button>
+                        ${!isMe ? `<button type="button" onclick="openKickModalById('${escapeHtml(p.id)}')" title="Remove Player"
+                            class="w-8 h-8 rounded-lg bg-rose-500/15 hover:bg-rose-600 border border-rose-500/35 text-rose-300 hover:text-white flex items-center justify-center text-xs transition-colors">
+                            <i class="fa-solid fa-user-xmark"></i>
+                        </button>` : ''}
+                    </div>`
+                    : (!p.isHost && !isDisc ? '<span class="text-[11px] text-slate-400">Player</span>' : '');
+
+                const passwordRow = (isHost && isDisc && p.reconnectCode)
+                    ? `<div class="mt-2 pt-2 border-t border-rose-500/25 flex items-center justify-between gap-2">
+                        <span class="text-[11px] text-amber-200 flex items-center gap-1.5 min-w-0">
+                            <i class="fa-solid fa-lock text-amber-400"></i>
+                            <span>Password (Host only):</span>
+                            <strong class="font-mono tracking-widest text-white text-xs">${escapeHtml(p.reconnectCode)}</strong>
+                        </span>
+                        <button type="button" onclick="copyTextValue('${escapeHtml(p.reconnectCode)}', 'Password copied')"
+                            class="shrink-0 px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-[11px] font-bold flex items-center gap-1">
+                            <i class="fa-regular fa-copy"></i> Copy
+                        </button>
+                    </div>`
+                    : '';
+
+                return `
+                <li class="px-3.5 py-2.5 rounded-xl border transition-all ${isDisc ? 'bg-rose-950/25 border-rose-500/35' : 'bg-slate-800/60 border-slate-700/50'}">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0 flex-wrap">
+                            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${isDisc ? '#f43f5e' : (p.color || '#94a3b8')}"></span>
+                            <span class="font-medium ${isDisc ? 'text-slate-300' : 'text-white'} truncate">${escapeHtml(p.name)}${isMe ? ' <span class="text-[11px] text-emerald-400 font-semibold">(You)</span>' : ''}</span>
+                            ${hostBadge}
+                            ${discBadge}
+                        </div>
+                        ${hostBtns}
+                    </div>
+                    ${passwordRow}
+                </li>`;
+            }).join('');
+
+            if (isHost) {
+                hostControls.classList.remove('hidden');
+                waitingMsg.classList.add('hidden');
+            } else {
+                hostControls.classList.add('hidden');
+                waitingMsg.classList.remove('hidden');
+                waitingMsg.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-indigo-400 mr-2"></i> Waiting for <strong>${escapeHtml(displayHost)}</strong> to start the game...`;
+            }
+        }
+
+        function addSinglePlayer() {
+            const input = document.getElementById('single-player-input');
+            const name = input.value.trim();
+            if (!name) return;
+            if (singlePlayers.some(p => p.name.toLowerCase() === name.toLowerCase())) {
+                showToast('Player name already added!', 'info');
+                return;
+            }
+            const color = roomThemes[singlePlayers.length % roomThemes.length].hex;
+            singlePlayers.push({ name, isHost: singlePlayers.length === 0, score: 0, isEliminated: false, isImposter: false, color });
+            input.value = '';
+            renderSinglePlayerList();
+        }
+
+        function removeSinglePlayer(index) {
+            singlePlayers.splice(index, 1);
+            renderSinglePlayerList();
+        }
+
+        function renderSinglePlayerList() {
+            const listEl = document.getElementById('single-player-list');
+            const countEl = document.getElementById('single-player-count');
+            if (!listEl || !countEl) return;
+            countEl.textContent = `${singlePlayers.length} ${singlePlayers.length === 1 ? 'Player' : 'Players'}`;
+            if (singlePlayers.length === 0) {
+                listEl.innerHTML = '<li class="text-center text-slate-500 text-xs py-4">Add at least 3 players to start</li>';
+                return;
+            }
+            listEl.innerHTML = singlePlayers.map((p, idx) => `
+                <li class="flex items-center justify-between bg-slate-800/70 px-3 py-2 rounded-lg border border-slate-700/50">
+                    <span class="font-medium text-white text-sm flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${p.color}"></span>
+                        ${p.name}
+                    </span>
+                    <button type="button" onclick="removeSinglePlayer(${idx})" class="text-slate-400 hover:text-rose-400 px-2 py-1 text-xs">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </li>
+            `).join('');
+        }
+
+        function startSingleGame() {
+            if (singlePlayers.length < 3) {
+                showToast('Please add at least 3 players!', 'info');
+                return;
+            }
+            isSingleMode = true;
+            isHost = true;
+            players = singlePlayers.map(p => ({ ...p, isEliminated: false, isImposter: false }));
+            currentRoundWord = pickNextSingleWord();
+            const targetImposters = Math.min(selectedImposters, Math.max(1, players.length - 1));
+            remainingImposters = targetImposters;
+
+            const indices = players.map((_, i) => i);
+            for (let i = indices.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [indices[i], indices[j]] = [indices[j], indices[i]];
+            }
+            for (let i = 0; i < targetImposters; i++) {
+                players[indices[i]].isImposter = true;
+            }
+
+            singleCurrentIndex = 0;
+            assignNewRoomTheme();
+            setupSingleTurn();
+            // Full-screen 3-second start timer before showing the first secret card
+            const labelEl = document.getElementById('start-countdown-label');
+            const numEl = document.getElementById('start-countdown-number');
+            if (labelEl) labelEl.textContent = 'Game Starting';
+            let count = 3;
+            numEl.textContent = count;
+            openView('start-countdown');
+            if (startCountdownUiTimer) clearInterval(startCountdownUiTimer);
+            startCountdownUiTimer = setInterval(() => {
+                count--;
+                if (count > 0) {
+                    numEl.textContent = count;
+                } else {
+                    clearInterval(startCountdownUiTimer);
+                    startCountdownUiTimer = null;
+                    openView('game');
+                }
+            }, 1000);
+        }
+
+        function setupSingleTurn() {
+            const p = players[singleCurrentIndex];
+            demoAsImposter = !!p.isImposter;
+            hasViewedWord = false;
+            document.getElementById('cover-got-it-btn').classList.add('hidden');
+            document.getElementById('reveal-cover').classList.remove('revealed');
+            document.getElementById('game-top-badge').innerHTML = `<i class="fa-solid fa-user"></i> ${singleCurrentIndex + 1} / ${players.length}`;
+            const passBanner = document.getElementById('pass-turn-banner');
+            passBanner.classList.remove('hidden');
+            passBanner.textContent = `Pass phone to ${p.name}`;
+            document.getElementById('cover-title').textContent = p.name;
+            document.getElementById('cover-subtitle').textContent = 'Press and hold anywhere to view your secret word privately.';
+            renderSecretCard();
+        }
+
+        async function startGame() {
+            if (isSingleMode) {
+                startSingleGame();
+                return;
+            }
+            if (!currentRoomCode) return;
+            try {
+                const res = await fetch(`/api/rooms/${encodeURIComponent(currentRoomCode)}/start`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ player: currentPlayerName, playerId: currentPlayerId })
+                });
+                const data = await res.json();
+                if (!data.ok) {
+                    showToast(data.error || 'Could not start game.', 'info');
+                    return;
+                }
+                applyRoomState(data.room, false);
+            } catch (err) {
+                showToast('Server connection failed!', 'info');
+            }
+        }
+
+        async function handleGotIt() {
+            if (isSingleMode) {
+                if (singleCurrentIndex < players.length - 1) {
+                    singleCurrentIndex++;
+                    setupSingleTurn();
+                    return;
+                }
+                goToVoting();
+                return;
+            }
+            if (!currentRoomCode) return;
+            hasPressedGotIt = true;
+            // Immediately move this player straight to the Voting Page!
+            lastKnownPhase = myConfirmedVote || amEliminated ? 'vote-wait' : 'voting';
+            openView(lastKnownPhase);
+            try {
+                const res = await fetch(`/api/rooms/${encodeURIComponent(currentRoomCode)}/ready`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ player: currentPlayerName, playerId: currentPlayerId })
+                });
+                const data = await res.json();
+                if (data.ok && data.room) applyRoomState(data.room, false);
+            } catch (err) {
+                // Keep player on voting page; next poll will sync
+            }
+        }
+
+        function goToVoting() {
+            selectedVotePlayer = null;
+            openView('voting');
+        }
+
+        function renderVoteWaitList() {
+            const countEl = document.getElementById('vote-wait-count');
+            const listEl = document.getElementById('vote-wait-list');
+            const subtitleEl = document.getElementById('vote-wait-subtitle');
+            const myPickEl = document.getElementById('vote-wait-my-pick');
+            if (!listEl || !countEl) return;
+
+            countEl.textContent = `${confirmedVotesCount} / ${activePlayersCount} Voted`;
+
+            if (amEliminated) {
+                subtitleEl.textContent = 'You are eliminated. Watching remaining players vote...';
+                myPickEl.classList.add('hidden');
+            } else {
+                subtitleEl.textContent = confirmedVotesCount >= activePlayersCount
+                    ? 'Everyone voted! Revealing who is the imposter...'
+                    : 'Revealing automatically once everyone has a checkmark!';
+                if (myConfirmedVote) {
+                    myPickEl.classList.remove('hidden');
+                    myPickEl.innerHTML = `<i class="fa-solid fa-lock mr-1.5 text-emerald-400"></i> Your confirmed vote: <strong class="text-white">${escapeHtml(myConfirmedVote)}</strong>`;
+                } else {
+                    myPickEl.classList.add('hidden');
+                }
+            }
+
+            const ordered = [
+                ...players.filter(p => !p.isEliminated),
+                ...players.filter(p => p.isEliminated)
+            ];
+
+            listEl.innerHTML = ordered.map(p => {
+                const isMe = (p.id && currentPlayerId) ? (p.id === currentPlayerId) : (p.name.toLowerCase() === currentPlayerName.toLowerCase());
+                const isDisc = !!p.isDisconnected;
+                if (p.isEliminated) {
+                    return `
+                        <div class="flex items-center justify-between bg-slate-900/40 px-4 py-3 rounded-xl border border-slate-800/80 opacity-60">
+                            <span class="font-medium text-slate-400 flex items-center gap-2.5 line-through">
+                                <span class="w-2.5 h-2.5 rounded-full bg-slate-600"></span>
+                                ${escapeHtml(p.name)}${isMe ? ' <span class="text-[11px] text-slate-500 no-underline">(You)</span>' : ''}
+                            </span>
+                            <span class="text-xs font-semibold text-slate-500 flex items-center gap-1.5">
+                                <i class="fa-solid fa-user-slash"></i> Out
+                            </span>
+                        </div>`;
+                }
+                if (isDisc && !p.hasVoted) {
+                    const hostDiscBar = (isHost && p.reconnectCode)
+                        ? `<div class="mt-2 pt-2 border-t border-rose-500/25 flex items-center justify-between gap-2">
+                            <span class="text-[11px] text-amber-200 flex items-center gap-1.5">
+                                <i class="fa-solid fa-lock text-amber-400"></i>
+                                <span>Pass:</span>
+                                <strong class="font-mono tracking-widest text-white text-xs">${escapeHtml(p.reconnectCode)}</strong>
+                            </span>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" onclick="copyTextValue('${escapeHtml(p.reconnectCode)}', 'Password copied')"
+                                    class="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-[11px] font-bold">
+                                    Copy
+                                </button>
+                                <button type="button" onclick="openKickModalById('${escapeHtml(p.id)}')"
+                                    class="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-600 border border-rose-500/40 text-rose-200 text-[11px] font-bold">
+                                    Remove
+                                </button>
+                            </div>
+                        </div>`
+                        : '';
+                    return `
+                        <div class="bg-rose-950/30 px-4 py-3 rounded-xl border border-rose-500/40 transition-all">
+                            <div class="flex items-center justify-between">
+                                <span class="font-semibold text-slate-200 flex items-center gap-2.5">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                                    ${escapeHtml(p.name)}${isMe ? ' <span class="text-[11px] text-slate-400 font-normal">(You)</span>' : ''}
+                                </span>
+                                <span class="text-xs font-bold text-rose-300 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-wifi text-rose-400"></i> Disconnected
+                                </span>
+                            </div>
+                            ${hostDiscBar}
+                        </div>`;
+                }
+                if (p.hasVoted) {
+                    return `
+                        <div class="flex items-center justify-between bg-emerald-500/10 px-4 py-3 rounded-xl border border-emerald-500/40 transition-all">
+                            <span class="font-semibold text-white flex items-center gap-2.5">
+                                <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${p.color || '#34d399'}"></span>
+                                ${escapeHtml(p.name)}${isMe ? ' <span class="text-[11px] text-emerald-300 font-normal">(You)</span>' : ''}
+                                ${isDisc ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">Offline</span>' : ''}
+                            </span>
+                            <span class="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
+                                <i class="fa-solid fa-circle-check text-emerald-400 text-base"></i> Voted
+                            </span>
+                        </div>`;
+                }
+                return `
+                    <div class="flex items-center justify-between bg-slate-900/70 px-4 py-3 rounded-xl border border-amber-500/30 transition-all">
+                        <span class="font-semibold text-slate-200 flex items-center gap-2.5">
+                            <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${p.color || '#94a3b8'}"></span>
+                            ${escapeHtml(p.name)}${isMe ? ' <span class="text-[11px] text-slate-400 font-normal">(You)</span>' : ''}
+                        </span>
+                        <span class="text-xs font-semibold text-amber-300 flex items-center gap-1.5">
+                            <i class="fa-solid fa-spinner fa-spin text-amber-400 text-base"></i> Voting...
+                        </span>
+                    </div>`;
+            }).join('');
+        }
+
+        function renderVotingList() {
+            const listEl = document.getElementById('voting-list');
+            const badge = document.getElementById('remaining-imposters-badge');
+            const revealBtn = document.getElementById('reveal-vote-btn');
+            const subtitleEl = document.getElementById('voting-subtitle');
+            const eliminatedSection = document.getElementById('eliminated-section');
+            const eliminatedList = document.getElementById('eliminated-list');
+
+            badge.textContent = `Imposters Left: ${remainingImposters}`;
+
+            const activePlayers = players.filter(p => !p.isEliminated);
+            const eliminatedPlayers = players.filter(p => p.isEliminated);
+            const isOnline = !isSingleMode && !!currentRoomCode;
+
+            if (isOnline) {
+                if (amEliminated) {
+                    subtitleEl.textContent = 'You are eliminated. Waiting for active players to vote.';
+                } else {
+                    subtitleEl.textContent = 'Pick 1 player (you can change your pick until you confirm).';
+                }
+
+                const canVoteNow = !amEliminated && !myConfirmedVote;
+                const currentPick = myConfirmedVote || localDraftVote;
+
+                listEl.innerHTML = activePlayers.map((p, idx) => {
+                    const isSelf = p.name.toLowerCase() === currentPlayerName.toLowerCase();
+                    const isSelected = currentPick && currentPick === p.name;
+                    const disabled = !canVoteNow || isSelf;
+                    let tagText = isSelf ? 'You' : (isSelected ? 'Selected ✓' : 'Vote');
+                    return `
+                    <button type="button" data-player-idx="${idx}" onclick="selectVoteTargetByIndex(${idx})"
+                        ${disabled ? 'disabled' : ''}
+                        class="vote-option-btn w-full flex items-center justify-between px-4 py-3.5 rounded-xl border text-white transition-all ${isSelected ? 'border-rose-500 bg-rose-600/20' : 'bg-slate-900/70 border-slate-700'} ${disabled ? 'opacity-65 cursor-default' : 'hover:border-indigo-500'}">
+                        <span class="font-semibold flex items-center gap-2.5">
+                            <span class="w-3 h-3 rounded-full" style="background-color: ${p.color || '#94a3b8'}"></span> ${escapeHtml(p.name)}${isSelf ? ' <span class="text-[11px] text-slate-400 font-normal">(You)</span>' : ''}
+                        </span>
+                        <span class="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 vote-tag">${tagText}</span>
+                    </button>`;
+                }).join('');
+
+                revealBtn.classList.remove('hidden');
+                if (localDraftVote && !myConfirmedVote && !amEliminated) {
+                    revealBtn.disabled = false;
+                    revealBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                    revealBtn.textContent = `Confirm Vote (${localDraftVote})`;
+                } else {
+                    revealBtn.disabled = true;
+                    revealBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                    revealBtn.textContent = 'Confirm Vote';
+                }
+            } else {
+                // Single Device Mode
+                subtitleEl.textContent = 'Select the player you suspect the most';
+
+                listEl.innerHTML = activePlayers.map((p, idx) => {
+                    const isSelected = selectedVotePlayer && selectedVotePlayer === p.name;
+                    return `
+                    <button type="button" data-player-idx="${idx}" onclick="selectVoteTargetByIndex(${idx})"
+                        class="vote-option-btn w-full flex items-center justify-between px-4 py-3.5 rounded-xl border text-white transition-all ${isSelected ? 'border-rose-500 bg-rose-600/20' : 'bg-slate-900/70 border-slate-700'} hover:border-indigo-500">
+                        <span class="font-semibold flex items-center gap-2.5">
+                            <span class="w-3 h-3 rounded-full" style="background-color: ${p.color || '#94a3b8'}"></span> ${escapeHtml(p.name)}
+                        </span>
+                        <span class="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 vote-tag">${isSelected ? 'Selected ✓' : 'Vote'}</span>
+                    </button>`;
+                }).join('');
+
+                revealBtn.classList.remove('hidden');
+                revealBtn.textContent = 'Reveal Result';
+                if (selectedVotePlayer) {
+                    revealBtn.disabled = false;
+                    revealBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                } else {
+                    revealBtn.disabled = true;
+                    revealBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                }
+            }
+
+            if (eliminatedPlayers.length > 0) {
+                eliminatedSection.classList.remove('hidden');
+                eliminatedList.innerHTML = eliminatedPlayers.map(p => `
+                    <span class="px-3 py-1.5 rounded-lg bg-slate-900/50 border border-slate-800 text-slate-500 text-xs flex items-center gap-1.5 line-through opacity-75">
+                        <i class="fa-solid fa-user-slash text-rose-500/60"></i> ${escapeHtml(p.name)} (Inactive)
+                    </span>
+                `).join('');
+            } else {
+                eliminatedSection.classList.add('hidden');
+            }
+        }
+
+        function selectVoteTargetByIndex(idx) {
+            const activePlayers = players.filter(p => !p.isEliminated);
+            const target = activePlayers[idx];
+            if (!target) return;
+            selectVoteTarget(target.name);
+        }
+
+        function selectVoteTarget(name) {
+            if (!isSingleMode && currentRoomCode) {
+                if (amEliminated || myConfirmedVote) return;
+                if (name.toLowerCase() === currentPlayerName.toLowerCase()) return;
+                // Draft selection only — player can freely change until clicking Confirm Vote
+                localDraftVote = name;
+                renderVotingList();
+                return;
+            }
+            selectedVotePlayer = name;
+            renderVotingList();
+        }
+
+        async function startCountdown() {
+            if (!isSingleMode && currentRoomCode) {
+                if (amEliminated || myConfirmedVote || !localDraftVote) return;
+                try {
+                    const res = await fetch(`/api/rooms/${encodeURIComponent(currentRoomCode)}/confirm_vote`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ player: currentPlayerName, playerId: currentPlayerId, target: localDraftVote })
+                    });
+                    const data = await res.json();
+                    if (!data.ok) {
+                        showToast(data.error || 'Could not confirm vote.', 'info');
+                        return;
+                    }
+                    showToast('Vote confirmed!', 'success');
+                    applyRoomState(data.room, false);
+                } catch (err) {
+                    showToast('Server connection failed!', 'info');
+                }
+                return;
+            }
+            if (!selectedVotePlayer) return;
+            document.getElementById('voted-out-name').textContent = selectedVotePlayer;
+            const tallyEl = document.getElementById('voted-out-tally');
+            if (tallyEl) tallyEl.classList.add('hidden');
+            const numEl = document.getElementById('countdown-number');
+            let count = 3;
+            numEl.textContent = count;
+            openView('countdown');
+
+            const timer = setInterval(() => {
+                count--;
+                if (count > 0) numEl.textContent = count;
+                else {
+                    clearInterval(timer);
+                    showVoteResult();
+                }
+            }, 1000);
+        }
+
+        function renderVoteResultFromState() {
+            if (!lastVoteResult) return;
+            const iconWrap = document.getElementById('result-icon-wrapper');
+            const icon = document.getElementById('result-icon');
+            const title = document.getElementById('result-title');
+            const desc = document.getElementById('result-desc');
+            const tallyBox = document.getElementById('result-tally-box');
+            const revealBox = document.getElementById('result-reveal-box');
+            const revealLabel = document.getElementById('result-reveal-label');
+            const revealNames = document.getElementById('result-reveal-names');
+            const revealWord = document.getElementById('result-reveal-word');
+            const nextBtn = document.getElementById('result-next-btn');
+
+            if (lastVoteResult.wasImposter) {
+                iconWrap.className = 'w-16 h-16 sm:w-20 sm:h-20 rounded-2xl mx-auto flex items-center justify-center text-3xl sm:text-4xl mb-3 border bg-emerald-500/20 border-emerald-500/40 text-emerald-400';
+                icon.className = 'fa-solid fa-trophy';
+                title.textContent = 'Congratulations!';
+                title.className = 'text-2xl sm:text-3xl font-extrabold text-emerald-400 mb-1.5';
+                desc.innerHTML = `<strong class="text-white">${escapeHtml(lastVoteResult.targetName)}</strong> was indeed an <span class="text-rose-400 font-bold">Imposter</span>!`;
+            } else {
+                iconWrap.className = 'w-16 h-16 sm:w-20 sm:h-20 rounded-2xl mx-auto flex items-center justify-center text-3xl sm:text-4xl mb-3 border bg-rose-500/20 border-rose-500/40 text-rose-400';
+                icon.className = 'fa-solid fa-face-sad-tear';
+                title.textContent = 'Not an Imposter!';
+                title.className = 'text-2xl sm:text-3xl font-extrabold text-rose-400 mb-1.5';
+                desc.innerHTML = `<strong class="text-white">${escapeHtml(lastVoteResult.targetName)}</strong> was NOT the imposter.`;
+            }
+
+            if (revealBox) {
+                const impList = Array.isArray(lastVoteResult.revealedImposters) ? lastVoteResult.revealedImposters : [];
+                if (lastVoteResult.isFinal && impList.length > 0) {
+                    revealBox.classList.remove('hidden');
+                    revealLabel.innerHTML = impList.length > 1
+                        ? `<i class="fa-solid fa-user-secret mr-1"></i> Round Over — Actual Imposters`
+                        : `<i class="fa-solid fa-user-secret mr-1"></i> Round Over — Actual Imposter`;
+                    revealNames.innerHTML = impList.map(n =>
+                        `<span class="inline-block mx-1 my-0.5 px-3 py-1 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-200">${escapeHtml(n)}</span>`
+                    ).join('');
+                    if (lastVoteResult.revealedWord) {
+                        revealWord.classList.remove('hidden');
+                        const catText = lastVoteResult.revealedCategory ? ` <span class="text-amber-300 font-semibold">(${escapeHtml(lastVoteResult.revealedCategory)})</span>` : '';
+                        revealWord.innerHTML = `Secret Word: <strong class="text-white">${escapeHtml(lastVoteResult.revealedWord)}</strong>${catText}`;
+                    } else {
+                        revealWord.classList.add('hidden');
+                    }
+                } else {
+                    revealBox.classList.add('hidden');
+                }
+            }
+
+            const tallyListEl = document.getElementById('result-tally-list');
+            const tieBadgeEl = document.getElementById('result-tie-badge');
+            const spacerEl = document.getElementById('result-spacer');
+            if (tallyBox && tallyListEl) {
+                const entries = Object.entries(lastVoteResult.voteTally || {}).sort((a, b) => b[1] - a[1]);
+                if (entries.length > 0) {
+                    tallyBox.classList.remove('hidden');
+                    if (spacerEl) spacerEl.classList.add('hidden');
+                    if (tieBadgeEl) tieBadgeEl.classList.toggle('hidden', !lastVoteResult.wasTie);
+                    tallyListEl.innerHTML = entries.map(([name, cnt]) => {
+                        const pObj = players.find(p => p.name === name);
+                        const dotColor = pObj && pObj.color ? pObj.color : '#94a3b8';
+                        const isTarget = name === lastVoteResult.targetName;
+                        return `
+                            <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl border ${isTarget ? 'bg-rose-500/15 border-rose-500/40' : 'bg-slate-800/70 border-slate-700/60'}">
+                                <span class="font-semibold text-white text-sm flex items-center gap-2.5 truncate">
+                                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${dotColor}"></span>
+                                    <span class="truncate">${escapeHtml(name)}</span>
+                                </span>
+                                <span class="text-xs font-bold px-2.5 py-1 rounded-full shrink-0 ${isTarget ? 'bg-rose-500/25 text-rose-200 border border-rose-400/40' : 'bg-slate-900 text-amber-300 border border-slate-700'}">
+                                    ${cnt} ${cnt === 1 ? 'vote' : 'votes'}
+                                </span>
+                            </div>`;
+                    }).join('');
+                } else {
+                    tallyBox.classList.add('hidden');
+                    if (spacerEl) spacerEl.classList.remove('hidden');
+                }
+            }
+
+            lastVoteWasFinal = !!lastVoteResult.isFinal;
+            if (isHost) {
+                nextBtn.disabled = false;
+                nextBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                nextBtn.textContent = lastVoteWasFinal ? 'View Leaderboard' : 'Continue Voting';
+            } else {
+                nextBtn.disabled = true;
+                nextBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                nextBtn.textContent = `Waiting for ${currentHostName || 'host'}...`;
+            }
+        }
+
+        function showVoteResult() {
+            const target = players.find(p => p.name === selectedVotePlayer);
+            const iconWrap = document.getElementById('result-icon-wrapper');
+            const icon = document.getElementById('result-icon');
+            const title = document.getElementById('result-title');
+            const desc = document.getElementById('result-desc');
+            const nextBtn = document.getElementById('result-next-btn');
+
+            if (target) target.isEliminated = true;
+
+            if (target && target.isImposter) {
+                remainingImposters--;
+                players.forEach(p => { if (!p.isImposter && !p.isEliminated) p.score += 10; });
+                iconWrap.className = 'w-16 h-16 sm:w-20 sm:h-20 rounded-2xl mx-auto flex items-center justify-center text-3xl sm:text-4xl mb-3 border bg-emerald-500/20 border-emerald-500/40 text-emerald-400';
+                icon.className = 'fa-solid fa-trophy';
+                title.textContent = 'Congratulations!';
+                title.className = 'text-2xl sm:text-3xl font-extrabold text-emerald-400 mb-1.5';
+                desc.innerHTML = `<strong class="text-white">${escapeHtml(target.name)}</strong> was indeed an <span class="text-rose-400 font-bold">Imposter</span>!`;
+            } else {
+                players.forEach(p => { if (p.isImposter) p.score += 10; });
+                iconWrap.className = 'w-16 h-16 sm:w-20 sm:h-20 rounded-2xl mx-auto flex items-center justify-center text-3xl sm:text-4xl mb-3 border bg-rose-500/20 border-rose-500/40 text-rose-400';
+                icon.className = 'fa-solid fa-face-sad-tear';
+                title.textContent = 'Not an Imposter!';
+                title.className = 'text-2xl sm:text-3xl font-extrabold text-rose-400 mb-1.5';
+                desc.innerHTML = `<strong class="text-white">${escapeHtml(target ? target.name : '')}</strong> was NOT the imposter.`;
+            }
+
+            const activePlayersLeft = players.filter(p => !p.isEliminated).length;
+            const tallyBox = document.getElementById('result-tally-box');
+            const spacerEl = document.getElementById('result-spacer');
+            const revealBox = document.getElementById('result-reveal-box');
+            const revealLabel = document.getElementById('result-reveal-label');
+            const revealNames = document.getElementById('result-reveal-names');
+            const revealWord = document.getElementById('result-reveal-word');
+            if (tallyBox) tallyBox.classList.add('hidden');
+            if (spacerEl) spacerEl.classList.remove('hidden');
+            nextBtn.disabled = false;
+            nextBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            if (remainingImposters <= 0 || selectedMatchMode === 'single_vote' || activePlayersLeft <= 2) {
+                lastVoteWasFinal = true;
+                nextBtn.textContent = 'View Leaderboard';
+                if (revealBox) {
+                    const impList = players.filter(p => p.isImposter).map(p => p.name);
+                    if (impList.length > 0) {
+                        revealBox.classList.remove('hidden');
+                        revealLabel.innerHTML = impList.length > 1
+                            ? `<i class="fa-solid fa-user-secret mr-1"></i> Round Over — Actual Imposters`
+                            : `<i class="fa-solid fa-user-secret mr-1"></i> Round Over — Actual Imposter`;
+                        revealNames.innerHTML = impList.map(n =>
+                            `<span class="inline-block mx-1 my-0.5 px-3 py-1 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-200">${escapeHtml(n)}</span>`
+                        ).join('');
+                        if (currentRoundWord && currentRoundWord.word) {
+                            revealWord.classList.remove('hidden');
+                            const catText = currentRoundWord.hint ? ` <span class="text-amber-300 font-semibold">(${escapeHtml(currentRoundWord.hint)})</span>` : '';
+                            revealWord.innerHTML = `Secret Word: <strong class="text-white">${escapeHtml(currentRoundWord.word)}</strong>${catText}`;
+                        }
+                    }
+                }
+            } else {
+                lastVoteWasFinal = false;
+                nextBtn.textContent = 'Continue Voting';
+                if (revealBox) revealBox.classList.add('hidden');
+            }
+            openView('result');
+        }
+
+        async function handlePostVote() {
+            if (!isSingleMode && currentRoomCode) {
+                try {
+                    const res = await fetch(`/api/rooms/${encodeURIComponent(currentRoomCode)}/post_vote`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ player: currentPlayerName, playerId: currentPlayerId })
+                    });
+                    const data = await res.json();
+                    if (data.ok && data.room) applyRoomState(data.room, false);
+                } catch (err) {
+                    showToast('Server connection failed!', 'info');
+                }
+                return;
+            }
+            if (lastVoteWasFinal) openView('leaderboard');
+            else goToVoting();
+        }
+
+        function renderLeaderboard() {
+            const listEl = document.getElementById('leaderboard-list');
+            const hostControls = document.getElementById('lb-host-controls');
+            const waitingMsg = document.getElementById('lb-waiting-msg');
+
+            const sorted = [...players].sort((a, b) => (b.score || 0) - (a.score || 0));
+            listEl.innerHTML = sorted.map((p, index) => `
+                <div class="flex items-center justify-between bg-slate-900/70 px-4 py-3 rounded-xl border ${index === 0 ? 'border-amber-500/50' : 'border-slate-700/60'}">
+                    <div class="flex items-center gap-3">
+                        <span class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold ${index === 0 ? 'bg-amber-500 text-slate-900' : 'bg-slate-800 text-slate-300'}">${index + 1}</span>
+                        <span class="font-bold text-white flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${p.color || '#94a3b8'}"></span>
+                            ${escapeHtml(p.name)}
+                        </span>
+                    </div>
+                    <span class="font-mono font-bold text-amber-400">${p.score || 0} pts</span>
+                </div>
+            `).join('');
+
+            const lbBackLabel = document.getElementById('lb-back-room-label');
+            if (lbBackLabel) {
+                lbBackLabel.textContent = isSingleMode ? 'Back to Setup' : 'Back to Room';
+            }
+
+            if (isHost) {
+                hostControls.classList.remove('hidden');
+                waitingMsg.classList.add('hidden');
+            } else {
+                hostControls.classList.add('hidden');
+                waitingMsg.classList.remove('hidden');
+                waitingMsg.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-indigo-400 mr-2"></i> Waiting for <strong>${escapeHtml(currentHostName || 'host')}</strong> to start a new round...`;
+            }
+        }
+
+        function backToRoom() {
+            if (isSingleMode) {
+                openView('single');
+                return;
+            }
+            if (!currentRoomCode) {
+                openView('home');
+                return;
+            }
+            localBackToLobby = true;
+            lastKnownPhase = 'lobby';
+            openView('lobby');
+        }
+
+        function renderLeaderboardModalList() {
+            const listEl = document.getElementById('modal-leaderboard-list');
+            const sorted = [...players].sort((a, b) => (b.score || 0) - (a.score || 0));
+            listEl.innerHTML = sorted.length
+                ? sorted.map((p, index) => `
+                    <div class="flex items-center justify-between bg-slate-900/80 px-3.5 py-2.5 rounded-xl border ${index === 0 ? 'border-amber-400/50' : 'border-slate-700/60'}">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold ${index === 0 ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-300'}">${index + 1}</span>
+                            <span class="font-semibold text-white text-sm flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${p.color || '#94a3b8'}"></span>
+                                ${escapeHtml(p.name)}
+                            </span>
+                        </div>
+                        <span class="font-mono font-bold text-amber-300 text-sm">${p.score || 0} pts</span>
+                    </div>
+                `).join('')
+                : '<p class="text-center text-slate-400 text-sm py-4">No players in room yet.</p>';
+        }
+
+        function openLeaderboardModal() {
+            renderLeaderboardModalList();
+            document.getElementById('leaderboard-modal').classList.remove('hidden');
+        }
+
+        function closeLeaderboardModal() {
+            document.getElementById('leaderboard-modal').classList.add('hidden');
+        }
+
+        function generateRoomCode() {
+            const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+            let code = '';
+            for (let i = 0; i < 6; i++) code += chars.charAt(Math.floor(Math.random() * chars.length));
+            return code;
+        }
+
+        function copyRoomCode() {
+            const code = document.getElementById('display-room-code').textContent.trim();
+            const tempInput = document.createElement('input');
+            tempInput.value = code;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast(`Room code "${code}" copied!`, 'success');
+        }
+
+        async function handleCreateRoom(event) {
+            if (event) event.preventDefault();
+            const name = document.getElementById('create-name').value.trim();
+            if (!name) {
+                showToast('Please enter your name!', 'info');
+                return;
+            }
+            try {
+                const res = await fetch('/api/rooms/create', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        name,
+                        imposters: selectedImposters,
+                        clueMode: selectedClueMode,
+                        matchMode: selectedMatchMode
+                    })
+                });
+                const data = await res.json();
+                if (!data.ok || !data.room) {
+                    showToast(data.error || 'Could not create room!', 'info');
+                    return;
+                }
+                isSingleMode = false;
+                currentPlayerName = data.room.myName || name;
+                currentPlayerId = data.room.myPlayerId || '';
+                lastRenderedPlayerNames = [];
+                lastKnownPhase = '';
+                lastKnownRoundNumber = 0;
+                lastKnownVoteCycle = -1;
+                localDraftVote = null;
+                localBackToLobby = false;
+                applyRoomState(data.room, true);
+                startRoomPolling();
+                showToast(`Room created! Code: ${data.room.code}`, 'success');
+            } catch (err) {
+                showToast('Room server not running! Run via server.py.', 'info');
+            }
+        }
+
+        async function handleJoinRoom(event) {
+            event.preventDefault();
+            const name = document.getElementById('join-name').value.trim();
+            const code = document.getElementById('room-code').value.trim();
+            if (!name || !code) {
+                showToast('Please enter your name and room code!', 'info');
+                return;
+            }
+            try {
+                const res = await fetch('/api/rooms/join', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, code })
+                });
+                const data = await res.json();
+                if (!data.ok || !data.room) {
+                    showToast(data.error || 'Could not join room!', 'info');
+                    return;
+                }
+                isSingleMode = false;
+                currentPlayerName = data.room.myName || name;
+                currentPlayerId = data.room.myPlayerId || '';
+                lastRenderedPlayerNames = [];
+                lastKnownPhase = '';
+                lastKnownRoundNumber = 0;
+                lastKnownVoteCycle = -1;
+                localDraftVote = null;
+                localBackToLobby = false;
+                applyRoomState(data.room, true);
+                startRoomPolling();
+                showToast(`Joined ${data.room.host}'s room (#${data.room.code})!`, 'success');
+            } catch (err) {
+                showToast('Room server not running! Run via server.py.', 'info');
+            }
+        }
+
+        async function handleReconnectRoom(event) {
+            event.preventDefault();
+            const code = document.getElementById('reconnect-room-code').value.trim();
+            const password = document.getElementById('reconnect-password').value.replace(/[^0-9]/g, '');
+            if (!code || password.length !== 8) {
+                showToast('Enter the room code and 8-digit password!', 'info');
+                return;
+            }
+            try {
+                const res = await fetch('/api/rooms/reconnect', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ code, password })
+                });
+                const data = await res.json();
+                if (!data.ok || !data.room) {
+                    showToast(data.error || 'Could not reconnect!', 'info');
+                    return;
+                }
+                isSingleMode = false;
+                currentPlayerName = data.room.myName || '';
+                currentPlayerId = data.room.myPlayerId || '';
+                lastRenderedPlayerNames = [];
+                lastKnownPhase = '';
+                lastKnownRoundNumber = 0;
+                lastKnownVoteCycle = -1;
+                localDraftVote = null;
+                localBackToLobby = false;
+                document.getElementById('reconnect-password').value = '';
+                applyRoomState(data.room, true);
+                startRoomPolling();
+                showToast(`Reconnected as ${currentPlayerName}!`, 'success');
+            } catch (err) {
+                showToast('Room server not running! Run via server.py.', 'info');
+            }
+        }
+
+        const revealContainer = document.getElementById('reveal-container');
+        const revealCover = document.getElementById('reveal-cover');
+
+        function showSecret(e) {
+            if (e.target && (e.target.closest('#cover-got-it-btn') || e.target.closest('button'))) return;
+            e.preventDefault();
+            hasViewedWord = true;
+            revealCover.classList.add('revealed');
+        }
+
+        function hideSecret() {
+            revealCover.classList.remove('revealed');
+            if (hasViewedWord) {
+                document.getElementById('cover-got-it-btn').classList.remove('hidden');
+            }
+        }
+
+        revealContainer.addEventListener('mousedown', showSecret);
+        revealContainer.addEventListener('mouseup', hideSecret);
+        revealContainer.addEventListener('mouseleave', hideSecret);
+        revealContainer.addEventListener('touchstart', showSecret, { passive: false });
+        revealContainer.addEventListener('touchend', hideSecret);
+        revealContainer.addEventListener('touchcancel', hideSecret);
+
+        // Auto-resume active room after accidental mobile page refresh
+        async function tryResumeSession() {
+            let saved = null;
+            try {
+                const raw = sessionStorage.getItem(SESSION_KEY);
+                saved = raw ? JSON.parse(raw) : null;
+            } catch (e) {}
+            if (!saved || !saved.code || !saved.playerId) return;
+            try {
+                const qs = new URLSearchParams({
+                    playerId: saved.playerId,
+                    player: saved.playerName || ''
+                });
+                const res = await fetch(`/api/rooms/${encodeURIComponent(saved.code)}?${qs.toString()}`);
+                if (!res.ok) {
+                    clearRoomSession();
+                    return;
+                }
+                const data = await res.json();
+                if (!data.ok || !data.room || !data.room.myPlayerId) {
+                    clearRoomSession();
+                    return;
+                }
+                const meObj = (data.room.players || []).find(p => p.id === data.room.myPlayerId);
+                if (!meObj || meObj.isDisconnected) {
+                    clearRoomSession();
+                    return;
+                }
+                isSingleMode = false;
+                currentPlayerId = data.room.myPlayerId;
+                currentPlayerName = data.room.myName || saved.playerName || '';
+                lastRenderedPlayerNames = [];
+                lastKnownPhase = '';
+                lastKnownRoundNumber = 0;
+                lastKnownVoteCycle = -1;
+                localDraftVote = null;
+                localBackToLobby = false;
+                applyRoomState(data.room, true);
+                startRoomPolling();
+            } catch (e) {}
+        }
+        tryResumeSession();
+    </script>
+</body>
+</html>

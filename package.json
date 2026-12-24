@@ -1,0 +1,22 @@
+{
+  "name": "imposter-game",
+  "version": "1.0.0",
+  "description": "Imposter Game — mobile multiplayer party game wrapped with Capacitor for Android and iOS",
+  "private": true,
+  "scripts": {
+    "build:www": "node scripts/sync-www.mjs",
+    "sync": "npm run build:www && npx cap sync",
+    "sync:android": "npm run build:www && npx cap sync android",
+    "sync:ios": "npm run build:www && npx cap sync ios",
+    "open:android": "npx cap open android",
+    "open:ios": "npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^7.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/cli": "^7.0.0",
+    "@capacitor/ios": "^7.0.0"
+  }
+}

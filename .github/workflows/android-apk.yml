@@ -1,0 +1,65 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+    inputs:
+      backend_url:
+        description: "Live backend URL (e.g. https://imposter-game-xxxx.onrender.com). Leave blank to use BACKEND_URL repo secret."
+        required: false
+        default: ""
+
+jobs:
+  build-android-apk:
+    name: Build Capacitor Android Debug APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Set up Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Build web assets & sync Android project
+        env:
+          BACKEND_URL: ${{ github.event.inputs.backend_url || secrets.BACKEND_URL || '' }}
+        run: |
+          npm run build:www
+          npx cap sync android
+
+      - name: Ensure gradlew is executable
+        run: chmod +x android/gradlew
+
+      - name: Build Android Debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Rename APK artifact
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/ImposterGame.apk
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ImposterGame-APK
+          path: android/app/build/outputs/apk/debug/ImposterGame.apk
+          if-no-files-found: error
+          retention-days: 30

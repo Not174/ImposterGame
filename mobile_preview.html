@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mobile Emulator — Imposter Game</title>
+    <style>
+        :root {
+            --bg-1: #090d16;
+            --bg-2: #111827;
+            --panel-bg: rgba(15, 23, 42, 0.88);
+            --panel-border: rgba(255, 255, 255, 0.12);
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+            --accent: #6366f1;
+            --accent-hover: #818cf8;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Times New Roman', Times, Georgia, serif;
+            color: var(--text);
+            background:
+                radial-gradient(circle at 20% 20%, rgba(99, 102, 241, 0.18) 0%, transparent 45%),
+                radial-gradient(circle at 80% 80%, rgba(225, 29, 72, 0.14) 0%, transparent 45%),
+                linear-gradient(135deg, var(--bg-1), var(--bg-2));
+        }
+
+        .app-shell {
+            display: flex;
+            flex-direction: column;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* Top Emulator Toolbar */
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 18px;
+            background: var(--panel-bg);
+            border-bottom: 1px solid var(--panel-border);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            z-index: 20;
+            flex-shrink: 0;
+        }
+
+        .toolbar-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .brand {
+            font-size: 16px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .brand-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: #22c55e;
+            box-shadow: 0 0 10px rgba(34, 197, 94, 0.8);
+        }
+
+        .dim-badge {
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 12px;
+            color: #cbd5e1;
+            padding: 4px 9px;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        select, button {
+            font-family: 'Times New Roman', Times, Georgia, serif;
+            font-size: 13px;
+            color: var(--text);
+            background: rgba(30, 41, 59, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 8px;
+            padding: 6px 11px;
+            cursor: pointer;
+            transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+        }
+
+        select:hover, button:hover {
+            background: rgba(51, 65, 85, 0.95);
+            border-color: rgba(255, 255, 255, 0.28);
+        }
+
+        button:active {
+            transform: scale(0.97);
+        }
+
+        button.active {
+            background: var(--accent);
+            border-color: var(--accent-hover);
+            color: #fff;
+        }
+
+        .zoom-label {
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 12px;
+            color: var(--muted);
+            min-width: 44px;
+            text-align: center;
+        }
+
+        /* Stage Area */
+        .stage {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: auto;
+            padding: 20px;
+            position: relative;
+        }
+
+        .phone-scale-wrap {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transform-origin: center center;
+            transition: transform 0.18s ease;
+        }
+
+        /* Realistic Smartphone Hardware Chassis */
+        .phone-frame {
+            position: relative;
+            background: linear-gradient(145deg, #2b2f38, #14171f 45%, #232730);
+            border-radius: 52px;
+            padding: 13px;
+            box-shadow:
+                0 0 0 2px rgba(255, 255, 255, 0.12) inset,
+                0 0 0 1px rgba(0, 0, 0, 0.9),
+                0 30px 80px rgba(0, 0, 0, 0.65),
+                0 10px 25px rgba(0, 0, 0, 0.45);
+            transition: border-radius 0.2s ease;
+        }
+
+        .phone-frame.classic {
+            border-radius: 40px;
+            padding: 58px 14px 62px 14px;
+        }
+
+        .phone-frame.android {
+            border-radius: 36px;
+            padding: 11px;
+        }
+
+        .phone-frame.landscape.classic {
+            padding: 14px 58px 14px 62px;
+        }
+
+        /* Side Hardware Buttons */
+        .hw-btn {
+            position: absolute;
+            background: linear-gradient(90deg, #3a404c, #1f242d);
+            border-radius: 3px;
+            pointer-events: none;
+        }
+
+        .hw-power {
+            right: -4px;
+            top: 185px;
+            width: 4px;
+            height: 76px;
+        }
+
+        .hw-vol-up {
+            left: -4px;
+            top: 155px;
+            width: 4px;
+            height: 54px;
+        }
+
+        .hw-vol-down {
+            left: -4px;
+            top: 222px;
+            width: 4px;
+            height: 54px;
+        }
+
+        .hw-mute {
+            left: -4px;
+            top: 110px;
+            width: 4px;
+            height: 28px;
+        }
+
+        .phone-frame.landscape .hw-btn {
+            display: none;
+        }
+
+        /* Classic Home Button (iPhone SE style) */
+        .classic-speaker {
+            display: none;
+            position: absolute;
+            top: 26px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 58px;
+            height: 5px;
+            border-radius: 999px;
+            background: #0b0d12;
+            box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.08);
+        }
+
+        .classic-home-btn {
+            display: none;
+            position: absolute;
+            bottom: 11px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 2px solid #3f4654;
+            background: #0f1218;
+            pointer-events: none;
+        }
+
+        .phone-frame.classic .classic-speaker,
+        .phone-frame.classic .classic-home-btn {
+            display: block;
+        }
+
+        .phone-frame.landscape.classic .classic-speaker,
+        .phone-frame.landscape.classic .classic-home-btn {
+            display: none;
+        }
+
+        /* Inner Screen Area */
+        .phone-screen {
+            position: relative;
+            background: #0b0f19;
+            border-radius: 40px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+            transition: border-radius 0.18s ease;
+        }
+
+        .phone-frame.classic .phone-screen {
+            border-radius: 4px;
+        }
+
+        .phone-frame.android .phone-screen {
+            border-radius: 26px;
+        }
+
+        /* Mobile Status Bar */
+        .status-bar {
+            height: 40px;
+            padding: 0 22px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #0b0f19;
+            color: #f8fafc;
+            font-size: 13px;
+            font-weight: 700;
+            position: relative;
+            flex-shrink: 0;
+            z-index: 5;
+            user-select: none;
+        }
+
+        .status-bar.hidden {
+            display: none;
+        }
+
+        .status-time {
+            font-family: -apple-system, BlinkMacSystemFont, 'Times New Roman', serif;
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 0.2px;
+        }
+
+        .status-icons {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* Dynamic Island & Punch Hole */
+        .notch-island {
+            position: absolute;
+            top: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 108px;
+            height: 26px;
+            border-radius: 999px;
+            background: #000000;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 9px;
+            box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.05);
+        }
+
+        .camera-lens {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #2b3f6b 0%, #0d1321 55%, #020308 100%);
+            box-shadow: 0 0 0 1.5px #111827;
+        }
+
+        .notch-punch {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .phone-frame.classic .notch-island,
+        .phone-frame.classic .notch-punch,
+        .phone-frame.landscape .notch-island,
+        .phone-frame.landscape .notch-punch {
+            display: none;
+        }
+
+        .phone-frame:not(.android) .notch-punch {
+            display: none;
+        }
+
+        .phone-frame.android .notch-island {
+            display: none;
+        }
+
+        /* Embedded Game Iframe */
+        .game-viewport {
+            flex: 1;
+            width: 100%;
+            position: relative;
+            background: #0b0f19;
+            overflow: hidden;
+        }
+
+        iframe#gameFrame {
+            width: 100%;
+            height: 100%;
+            border: 0;
+            display: block;
+            background: #0b0f19;
+            cursor: pointer;
+        }
+
+        /* Home Indicator Bar */
+        .home-indicator-area {
+            height: 20px;
+            background: #0b0f19;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            user-select: none;
+        }
+
+        .home-indicator-area.hidden {
+            display: none;
+        }
+
+        .home-pill {
+            width: 126px;
+            height: 4.5px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.72);
+        }
+
+        .phone-frame.classic .home-indicator-area {
+            display: none;
+        }
+
+        /* Subtle hint footer */
+        .hint-bar {
+            text-align: center;
+            font-size: 12px;
+            color: var(--muted);
+            padding: 4px 12px 8px;
+            flex-shrink: 0;
+            background: transparent;
+        }
+
+        .hint-bar code {
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 11px;
+            color: #e2e8f0;
+            background: rgba(255, 255, 255, 0.08);
+            padding: 1px 5px;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-shell">
+        <header class="toolbar">
+            <div class="toolbar-group">
+                <div class="brand">
+                    <span class="brand-dot" aria-hidden="true"></span>
+                    <span>Mobile Emulator</span>
+                </div>
+                <span class="dim-badge" id="dimBadge">393 × 852</span>
+            </div>
+
+            <div class="toolbar-group">
+                <select id="deviceSelect" aria-label="Select mobile device">
+                    <option value="iphone15">iPhone 15 Pro (393 × 852)</option>
+                    <option value="iphonese">iPhone SE (375 × 667)</option>
+                    <option value="galaxys24">Galaxy S24 (360 × 780)</option>
+                    <option value="pixel8">Pixel 8 (412 × 915)</option>
+                </select>
+
+                <button id="rotateBtn" title="Rotate Portrait / Landscape">Rotate</button>
+                <button id="chromeBtn" class="active" title="Show or hide mobile status bar and home bar">Status Bar</button>
+                <button id="reloadBtn" title="Reload game inside emulator">Reload</button>
+            </div>
+
+            <div class="toolbar-group">
+                <button id="zoomOutBtn" title="Zoom Out">−</button>
+                <span class="zoom-label" id="zoomLabel">Fit</span>
+                <button id="zoomInBtn" title="Zoom In">+</button>
+                <button id="fitBtn" class="active" title="Auto-fit phone to window">Auto Fit</button>
+            </div>
+        </header>
+
+        <main class="stage" id="stage">
+            <div class="phone-scale-wrap" id="scaleWrap">
+                <div class="phone-frame" id="phoneFrame">
+                    <div class="hw-btn hw-mute"></div>
+                    <div class="hw-btn hw-vol-up"></div>
+                    <div class="hw-btn hw-vol-down"></div>
+                    <div class="hw-btn hw-power"></div>
+
+                    <div class="classic-speaker"></div>
+
+                    <div class="phone-screen" id="phoneScreen">
+                        <div class="status-bar" id="statusBar">
+                            <span class="status-time" id="statusTime">9:41</span>
+                            <div class="notch-island"><div class="camera-lens"></div></div>
+                            <div class="notch-punch"><div class="camera-lens"></div></div>
+                            <div class="status-icons" aria-hidden="true">
+                                <!-- Signal Bars -->
+                                <svg width="16" height="11" viewBox="0 0 16 11" fill="none">
+                                    <rect x="0.5" y="7" width="2.5" height="3.5" rx="0.8" fill="#f8fafc"/>
+                                    <rect x="4.5" y="5" width="2.5" height="5.5" rx="0.8" fill="#f8fafc"/>
+                                    <rect x="8.5" y="2.8" width="2.5" height="7.7" rx="0.8" fill="#f8fafc"/>
+                                    <rect x="12.5" y="0.5" width="2.5" height="10" rx="0.8" fill="#f8fafc"/>
+                                </svg>
+                                <!-- Wi-Fi -->
+                                <svg width="14" height="11" viewBox="0 0 14 11" fill="none">
+                                    <path d="M1 3.8C4.3 0.7 9.7 0.7 13 3.8" stroke="#f8fafc" stroke-width="1.4" stroke-linecap="round"/>
+                                    <path d="M3.4 6.2C5.4 4.3 8.6 4.3 10.6 6.2" stroke="#f8fafc" stroke-width="1.4" stroke-linecap="round"/>
+                                    <circle cx="7" cy="9" r="1.2" fill="#f8fafc"/>
+                                </svg>
+                                <!-- Battery -->
+                                <svg width="24" height="12" viewBox="0 0 24 12" fill="none">
+                                    <rect x="0.75" y="1" width="19.5" height="10" rx="2.6" stroke="rgba(248,250,252,0.75)" stroke-width="1.3"/>
+                                    <rect x="2.6" y="2.8" width="14.5" height="6.4" rx="1.4" fill="#f8fafc"/>
+                                    <path d="M21.8 4.2V7.8C22.6 7.5 23 6.8 23 6C23 5.2 22.6 4.5 21.8 4.2Z" fill="rgba(248,250,252,0.75)"/>
+                                </svg>
+                            </div>
+                        </div>
+
+                        <div class="game-viewport">
+                            <iframe
+                                id="gameFrame"
+                                src="imposter_game.html"
+                                title="Imposter Game Mobile Preview"
+                                allow="autoplay; clipboard-write"
+                            ></iframe>
+                        </div>
+
+                        <div class="home-indicator-area" id="homeIndicator">
+                            <div class="home-pill"></div>
+                        </div>
+                    </div>
+
+                    <div class="classic-home-btn"></div>
+                </div>
+            </div>
+        </main>
+
+        <footer class="hint-bar">
+            Live previewing <code>imposter_game.html</code> inside an exact mobile viewport iframe &mdash; switch devices, rotate, or toggle the status bar above.
+        </footer>
+    </div>
+
+    <script>
+        const devices = {
+            iphone15: { name: 'iPhone 15 Pro', width: 393, height: 852, style: 'modern' },
+            iphonese: { name: 'iPhone SE', width: 375, height: 667, style: 'classic' },
+            galaxys24: { name: 'Galaxy S24', width: 360, height: 780, style: 'android' },
+            pixel8: { name: 'Pixel 8', width: 412, height: 915, style: 'android' }
+        };
+
+        const deviceSelect = document.getElementById('deviceSelect');
+        const rotateBtn = document.getElementById('rotateBtn');
+        const chromeBtn = document.getElementById('chromeBtn');
+        const reloadBtn = document.getElementById('reloadBtn');
+        const zoomOutBtn = document.getElementById('zoomOutBtn');
+        const zoomInBtn = document.getElementById('zoomInBtn');
+        const fitBtn = document.getElementById('fitBtn');
+        const zoomLabel = document.getElementById('zoomLabel');
+        const dimBadge = document.getElementById('dimBadge');
+        const stage = document.getElementById('stage');
+        const scaleWrap = document.getElementById('scaleWrap');
+        const phoneFrame = document.getElementById('phoneFrame');
+        const phoneScreen = document.getElementById('phoneScreen');
+        const statusBar = document.getElementById('statusBar');
+        const homeIndicator = document.getElementById('homeIndicator');
+        const statusTime = document.getElementById('statusTime');
+        const gameFrame = document.getElementById('gameFrame');
+
+        let currentKey = 'iphone15';
+        let isLandscape = false;
+        let showChrome = true;
+        let autoFit = true;
+        let manualScale = 1;
+
+        function updateClock() {
+            const now = new Date();
+            const hh = now.getHours();
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            statusTime.textContent = `${hh}:${mm}`;
+        }
+
+        function applyLayout() {
+            const dev = devices[currentKey];
+            const screenW = isLandscape ? dev.height : dev.width;
+            const screenH = isLandscape ? dev.width : dev.height;
+
+            phoneFrame.className = 'phone-frame';
+            if (dev.style === 'classic') phoneFrame.classList.add('classic');
+            if (dev.style === 'android') phoneFrame.classList.add('android');
+            if (isLandscape) phoneFrame.classList.add('landscape');
+
+            statusBar.classList.toggle('hidden', !showChrome || isLandscape);
+            homeIndicator.classList.toggle('hidden', !showChrome || dev.style === 'classic');
+
+            phoneScreen.style.width = `${screenW}px`;
+            phoneScreen.style.height = `${screenH}px`;
+
+            const extraTop = (!showChrome || isLandscape) ? 0 : 40;
+            const extraBottom = (!showChrome || dev.style === 'classic') ? 0 : 20;
+            const innerH = screenH - extraTop - extraBottom;
+
+            dimBadge.textContent = showChrome && !isLandscape
+                ? `${screenW} × ${screenH} (viewport ${screenW} × ${innerH})`
+                : `${screenW} × ${screenH}`;
+
+            requestAnimationFrame(updateScale);
+        }
+
+        function updateScale() {
+            // Measure natural phone frame size without transform
+            scaleWrap.style.transform = 'none';
+            const frameW = phoneFrame.offsetWidth || 420;
+            const frameH = phoneFrame.offsetHeight || 880;
+            const availW = Math.max(200, stage.clientWidth - 40);
+            const availH = Math.max(200, stage.clientHeight - 40);
+
+            let scale = manualScale;
+            if (autoFit) {
+                scale = Math.min(1, availW / frameW, availH / frameH);
+                zoomLabel.textContent = `${Math.round(scale * 100)}%`;
+            } else {
+                zoomLabel.textContent = `${Math.round(manualScale * 100)}%`;
+            }
+
+            scaleWrap.style.transform = `scale(${scale})`;
+            fitBtn.classList.toggle('active', autoFit);
+        }
+
+        deviceSelect.addEventListener('change', () => {
+            currentKey = deviceSelect.value;
+            applyLayout();
+        });
+
+        rotateBtn.addEventListener('click', () => {
+            isLandscape = !isLandscape;
+            rotateBtn.classList.toggle('active', isLandscape);
+            applyLayout();
+        });
+
+        chromeBtn.addEventListener('click', () => {
+            showChrome = !showChrome;
+            chromeBtn.classList.toggle('active', showChrome);
+            applyLayout();
+        });
+
+        reloadBtn.addEventListener('click', () => {
+            gameFrame.src = 'imposter_game.html?t=' + Date.now();
+        });
+
+        zoomOutBtn.addEventListener('click', () => {
+            if (autoFit) {
+                const match = scaleWrap.style.transform.match(/scale\(([\d.]+)\)/);
+                manualScale = match ? parseFloat(match[1]) : 1;
+                autoFit = false;
+            }
+            manualScale = Math.max(0.4, Math.round((manualScale - 0.1) * 10) / 10);
+            updateScale();
+        });
+
+        zoomInBtn.addEventListener('click', () => {
+            if (autoFit) {
+                const match = scaleWrap.style.transform.match(/scale\(([\d.]+)\)/);
+                manualScale = match ? parseFloat(match[1]) : 1;
+                autoFit = false;
+            }
+            manualScale = Math.min(1.5, Math.round((manualScale + 0.1) * 10) / 10);
+            updateScale();
+        });
+
+        fitBtn.addEventListener('click', () => {
+            autoFit = true;
+            updateScale();
+        });
+
+        window.addEventListener('resize', () => {
+            if (autoFit) updateScale();
+        });
+
+        updateClock();
+        setInterval(updateClock, 30000);
+        applyLayout();
+    </script>
+</body>
+</html>
