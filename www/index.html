@@ -704,6 +704,10 @@
                 <button id="result-next-btn" onclick="handlePostVote()" class="btn-join w-full py-4 rounded-2xl font-bold text-lg text-white shrink-0">
                     Next Step
                 </button>
+                <button id="result-back-room-btn" type="button" onclick="backToRoom()"
+                    class="hidden mt-2.5 shrink-0 w-full py-3.5 rounded-2xl font-bold text-base text-slate-200 bg-slate-800/90 hover:bg-slate-700 border border-slate-600/70 flex items-center justify-center gap-2 transition-colors">
+                    <i class="fa-solid fa-door-open"></i> Back to Room
+                </button>
             </div>
         </div>
 
@@ -944,6 +948,7 @@
         let currentVoteTally = {};
         let currentVoteWasTie = false;
         let localBackToLobby = false;
+        let localViewLeaderboard = false;
         let currentPlayerId = '';
         let passwordModalTarget = null;
         let kickTargetPlayer = null;
@@ -1365,6 +1370,7 @@
             if (room.roundNumber !== lastKnownRoundNumber) {
                 lastKnownRoundNumber = room.roundNumber;
                 localBackToLobby = false;
+                localViewLeaderboard = false;
                 hasViewedWord = false;
                 hasPressedGotIt = false;
                 document.getElementById('reveal-cover').classList.remove('revealed');
@@ -1384,8 +1390,15 @@
             }
 
             let effectiveView = room.phase;
-            if (!isSingleMode && room.phase === 'leaderboard' && localBackToLobby) {
-                effectiveView = 'lobby';
+            if (!isSingleMode && (room.phase === 'result' || room.phase === 'leaderboard')) {
+                // After round reveal, every player can freely jump to Lobby or Leaderboard
+                // without waiting for the host. When host starts a new round (roundNumber changes),
+                // both local flags reset and everyone enters the new round together automatically.
+                if (localBackToLobby) {
+                    effectiveView = 'lobby';
+                } else if (room.phase === 'result' && lastVoteResult && lastVoteResult.isFinal && localViewLeaderboard) {
+                    effectiveView = 'leaderboard';
+                }
             } else if (!isSingleMode && (room.phase === 'game' || room.phase === 'voting')) {
                 if (myConfirmedVote || amEliminated) {
                     effectiveView = 'vote-wait';
@@ -2555,10 +2568,19 @@
             }
 
             lastVoteWasFinal = !!lastVoteResult.isFinal;
-            if (isHost) {
+            const resultBackBtn = document.getElementById('result-back-room-btn');
+            if (resultBackBtn) resultBackBtn.classList.toggle('hidden', !lastVoteWasFinal);
+
+            if (lastVoteWasFinal) {
+                // Once the imposter is revealed and the round ends, EVERY player can view
+                // Leaderboard or go Back to Room immediately without waiting for the host.
                 nextBtn.disabled = false;
                 nextBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-                nextBtn.textContent = lastVoteWasFinal ? 'View Leaderboard' : 'Continue Voting';
+                nextBtn.textContent = 'View Leaderboard';
+            } else if (isHost) {
+                nextBtn.disabled = false;
+                nextBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                nextBtn.textContent = 'Continue Voting';
             } else {
                 nextBtn.disabled = true;
                 nextBtn.classList.add('opacity-50', 'cursor-not-allowed');
@@ -2604,9 +2626,11 @@
             if (spacerEl) spacerEl.classList.remove('hidden');
             nextBtn.disabled = false;
             nextBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            const resultBackBtn = document.getElementById('result-back-room-btn');
             if (remainingImposters <= 0 || selectedMatchMode === 'single_vote' || activePlayersLeft <= 2) {
                 lastVoteWasFinal = true;
                 nextBtn.textContent = 'View Leaderboard';
+                if (resultBackBtn) resultBackBtn.classList.remove('hidden');
                 // Commit accumulated round scores & per-round history in Single Device Mode
                 if (isSingleMode) {
                     singleRoundNumber++;
@@ -2644,12 +2668,21 @@
                 lastVoteWasFinal = false;
                 nextBtn.textContent = 'Continue Voting';
                 if (revealBox) revealBox.classList.add('hidden');
+                if (resultBackBtn) resultBackBtn.classList.add('hidden');
             }
             openView('result');
         }
 
         async function handlePostVote() {
             if (!isSingleMode && currentRoomCode) {
+                if (lastVoteWasFinal) {
+                    // Any player can open Leaderboard immediately after final reveal
+                    localBackToLobby = false;
+                    localViewLeaderboard = true;
+                    lastKnownPhase = 'leaderboard';
+                    openView('leaderboard');
+                    return;
+                }
                 try {
                     const { data } = await apiFetchJson(`/api/rooms/${encodeURIComponent(currentRoomCode)}/post_vote`, {
                         method: 'POST',
@@ -2720,6 +2753,7 @@
                 openView('home');
                 return;
             }
+            localViewLeaderboard = false;
             localBackToLobby = true;
             lastKnownPhase = 'lobby';
             openView('lobby');
