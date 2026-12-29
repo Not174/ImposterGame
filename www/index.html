@@ -119,6 +119,14 @@
         #reveal-cover.revealed {
             transform: translateY(-92%);
         }
+
+        /* Comfortable positioning & sizing for top floating controls on mobile APKs */
+        .top-control-pos {
+            top: max(2.25rem, calc(env(safe-area-inset-top, 0px) + 1rem));
+        }
+        .top-safe-pad {
+            padding-top: max(6.25rem, calc(env(safe-area-inset-top, 0px) + 5rem));
+        }
     </style>
     <script src="config.js"></script>
 </head>
@@ -130,14 +138,14 @@
 
         <!-- Floating Top Leaderboard & Exit Triggers -->
         <button id="top-leaderboard-btn" type="button" onclick="openLeaderboardModal()"
-            class="hidden fixed top-4 left-4 z-40 px-3.5 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-amber-400/40 text-amber-300 text-xs font-bold shadow-lg backdrop-blur-md flex items-center gap-2 transition-colors">
-            <i class="fa-solid fa-trophy"></i>
+            class="hidden fixed top-control-pos left-4 z-40 px-4 py-2.5 min-h-[44px] rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-amber-400/40 text-amber-300 text-sm font-bold shadow-lg backdrop-blur-md flex items-center gap-2 transition-colors">
+            <i class="fa-solid fa-trophy text-base"></i>
             <span>Leaderboard</span>
         </button>
 
         <button id="top-exit-btn" type="button" onclick="openExitModal()"
-            class="hidden fixed top-4 right-4 z-40 px-3.5 py-2 rounded-xl bg-slate-900/90 hover:bg-rose-600/80 border border-rose-500/40 text-rose-300 hover:text-white text-xs font-bold shadow-lg backdrop-blur-md flex items-center gap-1.5 transition-colors">
-            <i class="fa-solid fa-right-from-bracket"></i>
+            class="hidden fixed top-control-pos right-4 z-40 px-4 py-2.5 min-h-[44px] rounded-xl bg-slate-900/90 hover:bg-rose-600/80 border border-rose-500/40 text-rose-300 hover:text-white text-sm font-bold shadow-lg backdrop-blur-md flex items-center gap-2 transition-colors">
+            <i class="fa-solid fa-right-from-bracket text-base"></i>
             <span>Exit</span>
         </button>
         
@@ -476,10 +484,10 @@
         </div>
 
         <!-- Room Lobby Card (Full-Screen Mobile Layout) -->
-        <div id="lobby-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/90 backdrop-blur-md flex flex-col p-4 sm:p-6 pt-16 overflow-hidden">
+        <div id="lobby-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/90 backdrop-blur-md flex flex-col p-4 sm:p-6 top-safe-pad overflow-hidden">
             <div class="w-full max-w-2xl mx-auto h-full flex flex-col text-center">
-                <button onclick="leaveRoom()" class="fixed top-4 right-4 z-40 text-rose-300 hover:text-white text-xs font-bold px-3.5 py-2 rounded-xl bg-slate-900/90 hover:bg-rose-600/80 border border-rose-500/40 shadow-lg backdrop-blur-md flex items-center gap-1.5 transition-colors">
-                    <i class="fa-solid fa-arrow-right-from-bracket"></i> Leave Room
+                <button onclick="leaveRoom()" class="fixed top-control-pos right-4 z-40 text-rose-300 hover:text-white text-sm font-bold px-4 py-2.5 min-h-[44px] rounded-xl bg-slate-900/90 hover:bg-rose-600/80 border border-rose-500/40 shadow-lg backdrop-blur-md flex items-center gap-2 transition-colors">
+                    <i class="fa-solid fa-arrow-right-from-bracket text-base"></i> Leave Room
                 </button>
                 <div class="flex items-center justify-center mb-3 shrink-0">
                     <span id="room-color-badge" class="text-xs font-bold px-3 py-1.5 rounded-full border flex items-center gap-1.5">
@@ -545,12 +553,12 @@
                 </div>
 
                 <div id="reveal-cover" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center border-b-4 cursor-pointer">
-                    <div id="game-top-badge" class="absolute top-4 left-4 px-3 py-1 rounded-full bg-black/30 border border-white/15 text-xs font-bold text-white/90">
-                        <i class="fa-solid fa-shield-halved mr-1"></i> Secret Card
+                    <div id="game-top-badge" class="absolute top-control-pos left-4 px-4 py-2 min-h-[42px] rounded-full bg-black/30 border border-white/15 text-sm font-bold text-white/90 flex items-center">
+                        <i class="fa-solid fa-shield-halved mr-1.5"></i> Secret Card
                     </div>
                     <button type="button" onclick="event.stopPropagation(); openExitModal();"
-                        class="absolute top-4 right-4 px-3 py-1.5 rounded-full bg-black/40 hover:bg-rose-600/80 border border-white/20 text-xs font-bold text-white/90 flex items-center gap-1.5">
-                        <i class="fa-solid fa-right-from-bracket"></i> Exit
+                        class="absolute top-control-pos right-4 px-4 py-2.5 min-h-[44px] rounded-full bg-black/40 hover:bg-rose-600/80 border border-white/20 text-sm font-bold text-white/90 flex items-center gap-2">
+                        <i class="fa-solid fa-right-from-bracket text-base"></i> Exit
                     </button>
 
                     <div id="pass-turn-banner" class="hidden mb-4 px-4 py-1.5 rounded-full bg-white/15 border border-white/25 text-xs sm:text-sm font-bold text-white tracking-wide">
@@ -574,7 +582,7 @@
         </div>
 
         <!-- Voting Card (Full-Screen Mobile Layout) -->
-        <div id="voting-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/95 backdrop-blur-md flex flex-col p-4 sm:p-6 pt-16 overflow-hidden">
+        <div id="voting-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/95 backdrop-blur-md flex flex-col p-4 sm:p-6 top-safe-pad overflow-hidden">
             <div class="w-full max-w-2xl mx-auto h-full flex flex-col text-center">
                 <div class="flex items-center justify-between mb-3 shrink-0">
                     <span class="px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-xs font-semibold flex items-center gap-1.5">
@@ -603,7 +611,7 @@
         </div>
 
         <!-- Vote Waiting / Live Status Card (Full-Screen Mobile Layout) -->
-        <div id="vote-wait-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/95 backdrop-blur-md flex flex-col p-4 sm:p-6 pt-16 overflow-hidden">
+        <div id="vote-wait-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/95 backdrop-blur-md flex flex-col p-4 sm:p-6 top-safe-pad overflow-hidden">
             <div class="w-full max-w-2xl mx-auto h-full flex flex-col text-center">
                 <div class="flex items-center justify-between mb-3 shrink-0">
                     <span class="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center gap-1.5">
@@ -635,7 +643,7 @@
         </div>
 
         <!-- Vote Result Card (Full-Screen Mobile Layout, Top-Aligned) -->
-        <div id="result-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/95 backdrop-blur-md flex flex-col p-4 sm:p-6 pt-16 overflow-hidden">
+        <div id="result-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/95 backdrop-blur-md flex flex-col p-4 sm:p-6 top-safe-pad overflow-hidden">
             <div class="w-full max-w-2xl mx-auto h-full flex flex-col text-center">
                 <div class="shrink-0 pt-2 pb-4">
                     <div id="result-icon-wrapper" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl mx-auto flex items-center justify-center text-3xl sm:text-4xl mb-3 border">
@@ -672,7 +680,7 @@
         </div>
 
         <!-- Leaderboard Card (Full-Screen Mobile Layout) -->
-        <div id="leaderboard-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/95 backdrop-blur-md flex flex-col p-4 sm:p-6 pt-16 overflow-hidden">
+        <div id="leaderboard-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/95 backdrop-blur-md flex flex-col p-4 sm:p-6 top-safe-pad overflow-hidden">
             <div class="w-full max-w-2xl mx-auto h-full flex flex-col text-center">
                 <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-500/20 border border-amber-500/30 text-amber-400 text-3xl mb-3 mx-auto shrink-0">
                     <i class="fa-solid fa-ranking-star"></i>
@@ -712,22 +720,24 @@
             </div>
         </div>
 
-        <!-- Host: Rename Player Modal -->
-        <div id="rename-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-            <div class="glass-card rounded-3xl p-6 w-full max-w-xs fade-in text-center border border-indigo-400/30">
-                <div class="w-14 h-14 rounded-2xl bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 flex items-center justify-center text-2xl mx-auto mb-3">
-                    <i class="fa-solid fa-pen-to-square"></i>
+        <!-- Host: View Player Password Modal -->
+        <div id="password-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="glass-card rounded-3xl p-6 w-full max-w-xs fade-in text-center border border-amber-400/35">
+                <div class="w-14 h-14 rounded-2xl bg-amber-500/20 border border-amber-400/35 text-amber-300 flex items-center justify-center text-2xl mx-auto mb-3">
+                    <i class="fa-solid fa-key"></i>
                 </div>
-                <h3 class="text-xl font-bold text-white mb-1">Edit Player Name</h3>
-                <p id="rename-modal-subtitle" class="text-slate-400 text-xs mb-4">Enter a new name for this player</p>
-                <form onsubmit="submitRenamePlayer(event)" class="space-y-4">
-                    <input type="text" id="rename-player-input" required maxlength="24" placeholder="New player name"
-                        class="w-full bg-slate-900 border border-slate-700 focus:border-indigo-500 rounded-xl py-3 px-4 text-sm text-white placeholder-slate-500 outline-none">
-                    <div class="grid grid-cols-2 gap-3">
-                        <button type="button" onclick="closeRenameModal()" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm">Cancel</button>
-                        <button type="submit" class="py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm">Save</button>
-                    </div>
-                </form>
+                <h3 class="text-xl font-bold text-white mb-1">Player Password</h3>
+                <p id="password-modal-subtitle" class="text-slate-400 text-xs mb-4">Only visible to the Room Host</p>
+                <div class="bg-slate-900 border border-amber-400/30 rounded-2xl py-4 px-4 mb-4">
+                    <div class="text-[10px] uppercase tracking-widest text-amber-300/80 font-bold mb-1">8-Digit Reconnect Code</div>
+                    <div id="password-modal-value" class="text-2xl font-mono font-black tracking-[0.2em] text-white select-all">--------</div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <button type="button" onclick="closePasswordModal()" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm">Close</button>
+                    <button type="button" onclick="copyModalPassword()" class="py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm flex items-center justify-center gap-1.5">
+                        <i class="fa-regular fa-copy"></i> Copy
+                    </button>
+                </div>
             </div>
         </div>
 
@@ -830,7 +840,7 @@
         let currentVoteWasTie = false;
         let localBackToLobby = false;
         let currentPlayerId = '';
-        let renameTargetPlayer = null;
+        let passwordModalTarget = null;
         let kickTargetPlayer = null;
 
         function toggleReconnectInfo(event) {
@@ -888,53 +898,23 @@
             showToast(`${label}: ${val}`, 'success');
         }
 
-        function openRenameModalByIndex(idx) {
+        function openPasswordModalByIndex(idx) {
             const target = players[idx];
             if (!target || !isHost) return;
-            renameTargetPlayer = { id: target.id, name: target.name };
-            document.getElementById('rename-modal-subtitle').textContent = `Rename "${target.name}"`;
-            const input = document.getElementById('rename-player-input');
-            input.value = target.name;
-            document.getElementById('rename-modal').classList.remove('hidden');
-            setTimeout(() => { input.focus(); input.select(); }, 50);
+            passwordModalTarget = { id: target.id, name: target.name, code: target.reconnectCode || '' };
+            document.getElementById('password-modal-subtitle').innerHTML = `Reconnect password for <strong class="text-white">${escapeHtml(target.name)}</strong> (Host only)`;
+            document.getElementById('password-modal-value').textContent = passwordModalTarget.code || '--------';
+            document.getElementById('password-modal').classList.remove('hidden');
         }
 
-        function closeRenameModal() {
-            renameTargetPlayer = null;
-            document.getElementById('rename-modal').classList.add('hidden');
+        function closePasswordModal() {
+            passwordModalTarget = null;
+            document.getElementById('password-modal').classList.add('hidden');
         }
 
-        async function submitRenamePlayer(event) {
-            event.preventDefault();
-            if (!renameTargetPlayer || !currentRoomCode || !isHost) return;
-            const newName = document.getElementById('rename-player-input').value.trim();
-            if (!newName) {
-                showToast('Name cannot be empty!', 'info');
-                return;
-            }
-            try {
-                const res = await fetch(`/api/rooms/${encodeURIComponent(currentRoomCode)}/rename_player`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        playerId: currentPlayerId,
-                        player: currentPlayerName,
-                        targetId: renameTargetPlayer.id,
-                        targetName: renameTargetPlayer.name,
-                        newName
-                    })
-                });
-                const data = await res.json();
-                if (!data.ok) {
-                    showToast(data.error || 'Could not rename player.', 'info');
-                    return;
-                }
-                closeRenameModal();
-                showToast(`Name updated to "${newName}"!`, 'success');
-                applyRoomState(data.room, false);
-            } catch (err) {
-                showToast('Server connection failed!', 'info');
-            }
+        function copyModalPassword() {
+            if (!passwordModalTarget || !passwordModalTarget.code) return;
+            copyTextValue(passwordModalTarget.code, `${passwordModalTarget.name}'s password copied`);
         }
 
         function openKickModalById(targetId) {
@@ -954,7 +934,7 @@
             if (!kickTargetPlayer || !currentRoomCode || !isHost) return;
             const removedName = kickTargetPlayer.name;
             try {
-                const res = await fetch(`/api/rooms/${encodeURIComponent(currentRoomCode)}/kick_player`, {
+                const { data } = await apiFetchJson(`/api/rooms/${encodeURIComponent(currentRoomCode)}/kick_player`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -964,7 +944,6 @@
                         targetName: kickTargetPlayer.name
                     })
                 });
-                const data = await res.json();
                 if (!data.ok) {
                     showToast(data.error || 'Could not remove player.', 'info');
                     return;
@@ -973,7 +952,7 @@
                 showToast(`${removedName} removed from room.`, 'info');
                 applyRoomState(data.room, false);
             } catch (err) {
-                showToast('Server connection failed!', 'info');
+                showToast(err && err.message ? err.message : 'Unable to connect to the game server.', 'info');
             }
         }
 
@@ -1046,10 +1025,51 @@
             roomPollTimer = setInterval(pollRoomState, intervalMs);
         }
 
+        async function apiFetchJson(url, options = {}) {
+            if (window.IMPOSTER_BACKEND_MISSING) {
+                throw new Error('Online server URL is not configured in this app. Rebuild the APK with BACKEND_URL or open the web link.');
+            }
+            const controller = new AbortController();
+            const timeoutMs = options.timeoutMs || 15000;
+            const timer = setTimeout(() => controller.abort(), timeoutMs);
+            try {
+                const fetchOpts = { ...options, signal: controller.signal };
+                delete fetchOpts.timeoutMs;
+                const res = await fetch(url, fetchOpts);
+                const text = await res.text();
+                let data = null;
+                if (text) {
+                    try {
+                        data = JSON.parse(text);
+                    } catch (e) {
+                        data = null;
+                    }
+                }
+                if (!data) {
+                    if (res.status === 502 || res.status === 503 || res.status === 504) {
+                        throw new Error(`Server is waking up or unavailable (HTTP ${res.status}). Please try again in a few seconds.`);
+                    }
+                    throw new Error(`Unexpected server response (HTTP ${res.status}). Please verify the backend URL.`);
+                }
+                return { res, data };
+            } catch (err) {
+                if (err && err.name === 'AbortError') {
+                    throw new Error('Server took too long to respond. Please check your internet connection and try again.');
+                }
+                if (err instanceof TypeError) {
+                    throw new Error('Cannot reach the online game server. Check your internet connection or server status.');
+                }
+                throw err;
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+
         function connectRoomWebSocket() {
             if (!currentRoomCode || isSingleMode || isExplicitLeaving) return;
+            if (window.IMPOSTER_BACKEND_MISSING) return;
             if (!('WebSocket' in window)) {
-                startFallbackPolling(1000);
+                startFallbackPolling(1500);
                 return;
             }
             if (roomSocket) {
@@ -1401,10 +1421,13 @@
         let wordBankByCategory = {};
 
         async function loadWordBankFromExcel() {
+            if (window.IMPOSTER_BACKEND_MISSING) {
+                // Single Device Mode uses built-in fallback offline when no backend URL is set in APK
+                return;
+            }
             try {
-                const res = await fetch('/api/words');
-                const data = await res.json();
-                if (data.ok && Array.isArray(data.words) && data.words.length > 0) {
+                const { res, data } = await apiFetchJson('/api/words', { timeoutMs: 8000 });
+                if (res.ok && data.ok && Array.isArray(data.words) && data.words.length > 0) {
                     wordBank.length = 0;
                     wordBankByCategory = {};
                     data.words.forEach(item => {
@@ -1517,7 +1540,7 @@
             currentRoomTheme = null;
             isSingleMode = false;
             players = [];
-            closeRenameModal();
+            closePasswordModal();
             closeKickModal();
             applyTheme(null);
             openView('home');
@@ -1727,9 +1750,9 @@
                     : '';
                 const hostBtns = isHost
                     ? `<div class="flex items-center gap-1.5 shrink-0">
-                        <button type="button" onclick="openRenameModalByIndex(${idx})" title="Edit Name"
-                            class="w-8 h-8 rounded-lg bg-slate-700/70 hover:bg-indigo-600/70 border border-slate-600/70 text-slate-200 hover:text-white flex items-center justify-center text-xs transition-colors">
-                            <i class="fa-solid fa-pen"></i>
+                        <button type="button" onclick="openPasswordModalByIndex(${idx})" title="View Password"
+                            class="w-8 h-8 rounded-lg bg-amber-500/15 hover:bg-amber-500/35 border border-amber-400/40 text-amber-300 hover:text-amber-100 flex items-center justify-center text-xs transition-colors">
+                            <i class="fa-solid fa-key"></i>
                         </button>
                         ${!isMe ? `<button type="button" onclick="openKickModalById('${escapeHtml(p.id)}')" title="Remove Player"
                             class="w-8 h-8 rounded-lg bg-rose-500/15 hover:bg-rose-600 border border-rose-500/35 text-rose-300 hover:text-white flex items-center justify-center text-xs transition-colors">
@@ -1884,19 +1907,18 @@
             }
             if (!currentRoomCode) return;
             try {
-                const res = await fetch(`/api/rooms/${encodeURIComponent(currentRoomCode)}/start`, {
+                const { data } = await apiFetchJson(`/api/rooms/${encodeURIComponent(currentRoomCode)}/start`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ player: currentPlayerName, playerId: currentPlayerId })
                 });
-                const data = await res.json();
                 if (!data.ok) {
                     showToast(data.error || 'Could not start game.', 'info');
                     return;
                 }
                 applyRoomState(data.room, false);
             } catch (err) {
-                showToast('Server connection failed!', 'info');
+                showToast(err && err.message ? err.message : 'Unable to connect to the game server.', 'info');
             }
         }
 
@@ -1916,15 +1938,14 @@
             lastKnownPhase = myConfirmedVote || amEliminated ? 'vote-wait' : 'voting';
             openView(lastKnownPhase);
             try {
-                const res = await fetch(`/api/rooms/${encodeURIComponent(currentRoomCode)}/ready`, {
+                const { data } = await apiFetchJson(`/api/rooms/${encodeURIComponent(currentRoomCode)}/ready`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ player: currentPlayerName, playerId: currentPlayerId })
                 });
-                const data = await res.json();
                 if (data.ok && data.room) applyRoomState(data.room, false);
             } catch (err) {
-                // Keep player on voting page; next poll will sync
+                // Keep player on voting page; WebSocket/polling fallback will sync
             }
         }
 
@@ -2150,12 +2171,11 @@
             if (!isSingleMode && currentRoomCode) {
                 if (amEliminated || myConfirmedVote || !localDraftVote) return;
                 try {
-                    const res = await fetch(`/api/rooms/${encodeURIComponent(currentRoomCode)}/confirm_vote`, {
+                    const { data } = await apiFetchJson(`/api/rooms/${encodeURIComponent(currentRoomCode)}/confirm_vote`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ player: currentPlayerName, playerId: currentPlayerId, target: localDraftVote })
                     });
-                    const data = await res.json();
                     if (!data.ok) {
                         showToast(data.error || 'Could not confirm vote.', 'info');
                         return;
@@ -2163,7 +2183,7 @@
                     showToast('Vote confirmed!', 'success');
                     applyRoomState(data.room, false);
                 } catch (err) {
-                    showToast('Server connection failed!', 'info');
+                    showToast(err && err.message ? err.message : 'Unable to connect to the game server.', 'info');
                 }
                 return;
             }
@@ -2346,15 +2366,15 @@
         async function handlePostVote() {
             if (!isSingleMode && currentRoomCode) {
                 try {
-                    const res = await fetch(`/api/rooms/${encodeURIComponent(currentRoomCode)}/post_vote`, {
+                    const { data } = await apiFetchJson(`/api/rooms/${encodeURIComponent(currentRoomCode)}/post_vote`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ player: currentPlayerName, playerId: currentPlayerId })
                     });
-                    const data = await res.json();
                     if (data.ok && data.room) applyRoomState(data.room, false);
+                    else if (!data.ok) showToast(data.error || 'Could not continue.', 'info');
                 } catch (err) {
-                    showToast('Server connection failed!', 'info');
+                    showToast(err && err.message ? err.message : 'Unable to connect to the game server.', 'info');
                 }
                 return;
             }
@@ -2464,7 +2484,7 @@
                 return;
             }
             try {
-                const res = await fetch('/api/rooms/create', {
+                const { data } = await apiFetchJson('/api/rooms/create', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -2474,7 +2494,6 @@
                         matchMode: selectedMatchMode
                     })
                 });
-                const data = await res.json();
                 if (!data.ok || !data.room) {
                     showToast(data.error || 'Could not create room!', 'info');
                     return;
@@ -2492,7 +2511,7 @@
                 startRoomPolling();
                 showToast(`Room created! Code: ${data.room.code}`, 'success');
             } catch (err) {
-                showToast('Room server not running! Run via server.py.', 'info');
+                showToast(err && err.message ? err.message : 'Unable to connect to the game server.', 'info');
             }
         }
 
@@ -2505,12 +2524,11 @@
                 return;
             }
             try {
-                const res = await fetch('/api/rooms/join', {
+                const { data } = await apiFetchJson('/api/rooms/join', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ name, code })
                 });
-                const data = await res.json();
                 if (!data.ok || !data.room) {
                     showToast(data.error || 'Could not join room!', 'info');
                     return;
@@ -2528,7 +2546,7 @@
                 startRoomPolling();
                 showToast(`Joined ${data.room.host}'s room (#${data.room.code})!`, 'success');
             } catch (err) {
-                showToast('Room server not running! Run via server.py.', 'info');
+                showToast(err && err.message ? err.message : 'Unable to connect to the game server.', 'info');
             }
         }
 
@@ -2541,12 +2559,11 @@
                 return;
             }
             try {
-                const res = await fetch('/api/rooms/reconnect', {
+                const { data } = await apiFetchJson('/api/rooms/reconnect', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ code, password })
                 });
-                const data = await res.json();
                 if (!data.ok || !data.room) {
                     showToast(data.error || 'Could not reconnect!', 'info');
                     return;
@@ -2565,7 +2582,7 @@
                 startRoomPolling();
                 showToast(`Reconnected as ${currentPlayerName}!`, 'success');
             } catch (err) {
-                showToast('Room server not running! Run via server.py.', 'info');
+                showToast(err && err.message ? err.message : 'Unable to connect to the game server.', 'info');
             }
         }
 

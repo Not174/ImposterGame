@@ -1,19 +1,24 @@
 /**
- * Runtime backend URL bridge for Capacitor mobile builds (Android / iOS).
+ * Central runtime backend URL configuration for Capacitor mobile builds (Android / iOS).
  *
- * - Set DEFAULT_BACKEND_URL to your deployed FastAPI backend URL
- *   (e.g. "https://imposter-game-xxxx.onrender.com"), OR pass it via
- *   the GitHub Actions secret / workflow input `BACKEND_URL`.
- * - When the HTML is served directly from the backend itself (browser / LAN),
- *   same-origin relative URLs are used automatically.
- * - Does NOT modify the original root `imposter_game.html`.
+ * How to configure:
+ *   1. Set `BACKEND_URL` as a GitHub Actions secret or workflow input (recommended), OR
+ *   2. Replace DEFAULT_BACKEND_URL below with your deployed HTTPS backend URL
+ *      (example: "https://imposter-game-xxxx.onrender.com").
+ *
+ * Never use localhost as the production backend URL.
+ * When this app is served directly by FastAPI in a normal browser, relative URLs
+ * are used automatically and DEFAULT_BACKEND_URL is not required.
  */
 (function () {
     const DEFAULT_BACKEND_URL = "__IMPOSTER_BACKEND_URL__";
+    const STORAGE_KEY = "imposter_backend_url";
 
     function normalizeUrl(raw) {
-        if (!raw || raw.indexOf("__IMPOSTER_BACKEND_URL__") !== -1) return "";
-        return String(raw).trim().replace(/\/+$/, "");
+        if (!raw || String(raw).indexOf("__IMPOSTER_BACKEND_URL__") !== -1) return "";
+        const trimmed = String(raw).trim().replace(/\/+$/, "");
+        if (!/^https?:\/\//i.test(trimmed)) return "";
+        return trimmed;
     }
 
     function isNativeCapacitorHost() {
@@ -31,77 +36,97 @@
         );
     }
 
+    // Optional override via URL query `?server=https://...` (useful for testing)
+    try {
+        const qsServer = new URLSearchParams(window.location.search).get("server");
+        if (qsServer) {
+            const cleanQs = normalizeUrl(qsServer);
+            if (cleanQs) {
+                localStorage.setItem(STORAGE_KEY, cleanQs);
+            }
+        }
+    } catch (e) {}
+
     const stored = (() => {
         try {
-            return localStorage.getItem("imposter_backend_url") || "";
+            return localStorage.getItem(STORAGE_KEY) || "";
         } catch (e) {
             return "";
         }
     })();
 
+    const isNative = isNativeCapacitorHost();
     const configured = normalizeUrl(stored) || normalizeUrl(DEFAULT_BACKEND_URL);
+
+    window.IMPOSTER_IS_NATIVE = isNative;
     window.IMPOSTER_BACKEND_URL = configured;
+    window.IMPOSTER_BACKEND_MISSING = isNative && !configured;
 
-    // Allow users/testers to override the backend URL from DevTools or URL query `?server=...`
-    try {
-        const qsServer = new URLSearchParams(window.location.search).get("server");
-        if (qsServer) {
-            const clean = normalizeUrl(qsServer);
-            if (clean) {
-                localStorage.setItem("imposter_backend_url", clean);
-                window.IMPOSTER_BACKEND_URL = clean;
-            }
+    // Allow runtime URL updates (persisted in localStorage) without rebuilding the APK
+    window.setImposterBackendUrl = function (rawUrl) {
+        const clean = normalizeUrl(rawUrl);
+        try {
+            if (clean) localStorage.setItem(STORAGE_KEY, clean);
+            else localStorage.removeItem(STORAGE_KEY);
+        } catch (e) {}
+        window.IMPOSTER_BACKEND_URL = clean;
+        window.IMPOSTER_BACKEND_MISSING = isNative && !clean;
+        return clean;
+    };
+
+    if (!configured) {
+        if (isNative) {
+            console.warn(
+                "[ImposterGame] Online backend URL is not configured. " +
+                "Single Device Mode still works offline. Set BACKEND_URL when building the APK " +
+                "or call window.setImposterBackendUrl('https://your-service.onrender.com')."
+            );
         }
-    } catch (e) {}
-
-    const baseUrl = window.IMPOSTER_BACKEND_URL;
-    if (!baseUrl && !isNativeCapacitorHost()) {
-        // Running directly on FastAPI backend / local dev server — relative URLs already work.
         return;
     }
 
-    if (baseUrl) {
-        // Rewrite relative `/api/...` fetch requests to the deployed backend URL
-        const nativeFetch = window.fetch.bind(window);
-        window.fetch = function (input, init) {
-            if (typeof input === "string" && input.startsWith("/api/")) {
-                return nativeFetch(baseUrl + input, init);
-            }
-            if (input instanceof Request) {
-                try {
-                    const reqUrl = new URL(input.url);
-                    if (reqUrl.pathname.startsWith("/api/")) {
-                        const target = baseUrl + reqUrl.pathname + reqUrl.search;
-                        return nativeFetch(new Request(target, input), init);
-                    }
-                } catch (e) {}
-            }
-            return nativeFetch(input, init);
-        };
+    const baseUrl = configured;
+    const wsBase = baseUrl.replace(/^http/i, "ws");
 
-        // Rewrite `/ws/rooms/...` WebSocket URLs to the deployed backend ws:// or wss:// URL
-        const NativeWebSocket = window.WebSocket;
-        const wsBase = baseUrl.replace(/^http/i, "ws");
-        window.WebSocket = function (url, protocols) {
-            let finalUrl = url;
+    // Rewrite relative `/api/...` fetch requests to the deployed backend URL
+    const nativeFetch = window.fetch.bind(window);
+    window.fetch = function (input, init) {
+        if (typeof input === "string" && input.startsWith("/api/")) {
+            return nativeFetch(baseUrl + input, init);
+        }
+        if (input instanceof Request) {
             try {
-                const parsed = new URL(String(url), window.location.href);
-                if (parsed.pathname.startsWith("/ws/")) {
-                    finalUrl = wsBase + parsed.pathname + parsed.search;
+                const reqUrl = new URL(input.url);
+                if (reqUrl.pathname.startsWith("/api/")) {
+                    const target = baseUrl + reqUrl.pathname + reqUrl.search;
+                    return nativeFetch(new Request(target, input), init);
                 }
-            } catch (e) {
-                if (typeof url === "string" && url.startsWith("/ws/")) {
-                    finalUrl = wsBase + url;
-                }
+            } catch (e) {}
+        }
+        return nativeFetch(input, init);
+    };
+
+    // Rewrite `/ws/rooms/...` WebSocket URLs to the deployed ws:// or wss:// backend URL
+    const NativeWebSocket = window.WebSocket;
+    window.WebSocket = function (url, protocols) {
+        let finalUrl = url;
+        try {
+            const parsed = new URL(String(url), window.location.href);
+            if (parsed.pathname.startsWith("/ws/")) {
+                finalUrl = wsBase + parsed.pathname + parsed.search;
             }
-            return protocols !== undefined
-                ? new NativeWebSocket(finalUrl, protocols)
-                : new NativeWebSocket(finalUrl);
-        };
-        window.WebSocket.prototype = NativeWebSocket.prototype;
-        window.WebSocket.CONNECTING = NativeWebSocket.CONNECTING;
-        window.WebSocket.OPEN = NativeWebSocket.OPEN;
-        window.WebSocket.CLOSING = NativeWebSocket.CLOSING;
-        window.WebSocket.CLOSED = NativeWebSocket.CLOSED;
-    }
+        } catch (e) {
+            if (typeof url === "string" && url.startsWith("/ws/")) {
+                finalUrl = wsBase + url;
+            }
+        }
+        return protocols !== undefined
+            ? new NativeWebSocket(finalUrl, protocols)
+            : new NativeWebSocket(finalUrl);
+    };
+    window.WebSocket.prototype = NativeWebSocket.prototype;
+    window.WebSocket.CONNECTING = NativeWebSocket.CONNECTING;
+    window.WebSocket.OPEN = NativeWebSocket.OPEN;
+    window.WebSocket.CLOSING = NativeWebSocket.CLOSING;
+    window.WebSocket.CLOSED = NativeWebSocket.CLOSED;
 })();

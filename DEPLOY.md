@@ -1,6 +1,6 @@
 # Imposter Game — Online Deployment Guide
 
-Your backend (`app.py`) is built with **FastAPI + WebSockets + SQLite** so multiple mobile phones can play together in real time from anywhere in the world.
+Your backend (`app.py`) uses **FastAPI + WebSockets + in-memory (RAM) room storage** so multiple mobile devices can play together in real time from anywhere in the world. No external database, Redis, Firebase, or persistent disk is needed.
 
 ---
 
@@ -11,40 +11,46 @@ pip install -r requirements.txt
 python server.py
 ```
 
-It prints two URLs:
 - **PC Browser:** `http://127.0.0.1:8765/`
 - **Mobile Emulator:** `http://127.0.0.1:8765/mobile_preview.html`
 - **Phones on same Wi-Fi:** `http://<YOUR-LAN-IP>:8765/`
 - **Health Check:** `http://127.0.0.1:8765/health`
 
-*(If a phone on Wi-Fi cannot connect, allow TCP port `8765` in Windows Firewall.)*
-
 ---
 
-## 2. Deploy Online Globally (Free / Easiest: Render)
+## 2. Deploy Online Globally on Render (Single Instance)
 
-1. Create a GitHub repository and push this folder (`app.py`, `server.py`, `imposter_game.html`, `impostor_game_words.xlsx`, `requirements.txt`, `Procfile`, `Dockerfile`, `render.yaml`, `.gitignore`).
+1. Push this repository to GitHub (`https://github.com/Not174/ImposterGame`).
 2. Go to **https://render.com** and sign in with GitHub.
-3. Click **New + → Blueprint** (or **Web Service**) and select your repository.
-   - Render automatically reads `render.yaml`.
+3. Click **New + → Blueprint** (or **Web Service**) and select **`Not174/ImposterGame`**.
+   - Render automatically reads `render.yaml` (`numInstances: 1`, `healthCheckPath: /health`).
    - Build Command: `pip install -r requirements.txt`
    - Start Command: `uvicorn app:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'`
-   - Health Check Path: `/health`
-4. Click **Deploy**. After 1–2 minutes you get a public HTTPS URL like:
-   `https://imposter-game-xxxx.onrender.com`
-5. Open that link on any phone anywhere in the world! WebSockets automatically upgrade to `wss://`.
+4. Click **Deploy** and wait 1–2 minutes for your public HTTPS URL (e.g. `https://imposter-game-xxxx.onrender.com`).
 
-*(You can also deploy the exact same repo to **Railway** or any VPS/Docker host using the included `Dockerfile` and `Procfile`.)*
+> **Important:** Run **1 instance only**, because active rooms and WebSocket connections are stored temporarily in RAM.
 
 ---
 
-## 3. Environment Variables (Optional)
+## 3. Configure the Android APK Backend URL
+
+1. In GitHub repo → **Settings → Secrets and variables → Actions → New repository secret**:
+   - Name: `BACKEND_URL`
+   - Value: your live HTTPS Render URL (e.g. `https://imposter-game-xxxx.onrender.com`, no trailing slash)
+2. Go to **Actions → Build Android APK → Run workflow** (or push to `main`).
+3. Download **`ImposterGame-APK`** from **Artifacts** → unzip → install `ImposterGame.apk`.
+
+*(You can also override the URL at build time via `BACKEND_URL` workflow input, or by editing `DEFAULT_BACKEND_URL` inside `www/config.js`.)*
+
+---
+
+## 4. Environment Variables
 
 | Variable | Default | Description |
 |---|---|---|
 | `PORT` | `8765` (local) / `$PORT` (cloud) | HTTP & WebSocket port |
-| `IMPOSTER_DB_PATH` | `./data/imposter.db` | SQLite file path for active rooms |
-| `IMPOSTER_WORDS_PATH` | `./impostor_game_words.xlsx` | Excel word bank file path |
-| `ALLOWED_ORIGINS` | `*` | Comma-separated CORS origins |
+| `ALLOWED_ORIGINS` | Capacitor + local + `*.onrender.com` | Optional comma-separated extra CORS origins |
+| `ROOM_TTL_SECONDS` | `7200` (2h) | Idle timeout before abandoned rooms are removed from RAM |
 | `MAX_PLAYERS_PER_ROOM` | `20` | Max players allowed per room |
 | `WS_DISCONNECT_GRACE_SEC` | `4.0` | Seconds before an abrupt WebSocket drop marks a player Disconnected |
+| `IMPOSTER_WORDS_PATH` | `./impostor_game_words.xlsx` | Excel word bank file path |

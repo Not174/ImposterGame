@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       backend_url:
-        description: "Live backend URL (e.g. https://imposter-game-xxxx.onrender.com). Leave blank to use BACKEND_URL repo secret."
+        description: "Live HTTPS backend URL (e.g. https://imposter-game-xxxx.onrender.com). Leave blank to use BACKEND_URL repo secret."
         required: false
         default: ""
 
@@ -43,6 +43,11 @@ jobs:
         env:
           BACKEND_URL: ${{ github.event.inputs.backend_url || secrets.BACKEND_URL || '' }}
         run: |
+          if [ -z "$BACKEND_URL" ]; then
+            echo "::warning::BACKEND_URL secret/input is empty! Online Multiplayer will show a configuration error in the APK until BACKEND_URL is set."
+          else
+            echo "Configuring APK with backend URL: $BACKEND_URL"
+          fi
           npm run build:www
           npx cap sync android
 

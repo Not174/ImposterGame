@@ -1,9 +1,7 @@
 import asyncio
-import json
 import os
 import random
 import re
-import sqlite3
 import string
 import threading
 import time
@@ -11,7 +9,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
-from typing import Dict, Optional, Set
+from typing import Dict, List, Optional, Set
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -22,20 +20,35 @@ WORDS_XLSX_PATH = os.environ.get(
     "IMPOSTER_WORDS_PATH",
     os.path.join(BASE_DIR, "impostor_game_words.xlsx"),
 )
-DB_PATH = os.environ.get(
-    "IMPOSTER_DB_PATH",
-    os.path.join(BASE_DIR, "data", "imposter.db"),
-)
-ALLOWED_ORIGINS = [
-    o.strip()
-    for o in os.environ.get("ALLOWED_ORIGINS", "*").split(",")
-    if o.strip()
-]
 MAX_PLAYERS_PER_ROOM = int(os.environ.get("MAX_PLAYERS_PER_ROOM", "20"))
-ROOM_TTL_SECONDS = int(os.environ.get("ROOM_TTL_SECONDS", str(6 * 3600)))
+ROOM_TTL_SECONDS = int(os.environ.get("ROOM_TTL_SECONDS", str(2 * 3600)))
 WS_DISCONNECT_GRACE_SEC = float(os.environ.get("WS_DISCONNECT_GRACE_SEC", "4.0"))
 STARTED_AT = time.time()
 
+# Capacitor native WebView origins must always be allowed so Android/iOS APKs can reach the API
+CAPACITOR_ORIGINS = [
+    "https://localhost",
+    "http://localhost",
+    "capacitor://localhost",
+    "ionic://localhost",
+]
+
+_raw_allowed = [
+    o.strip().rstrip("/")
+    for o in os.environ.get("ALLOWED_ORIGINS", "").split(",")
+    if o.strip()
+]
+if _raw_allowed and _raw_allowed != ["*"]:
+    ALLOWED_ORIGINS = list(dict.fromkeys(_raw_allowed + CAPACITOR_ORIGINS))
+    ALLOW_ORIGIN_REGEX = None
+else:
+    # Allow Capacitor origins, Render deployments, and local dev servers when ALLOWED_ORIGINS is unset
+    ALLOWED_ORIGINS = list(CAPACITOR_ORIGINS)
+    ALLOW_ORIGIN_REGEX = r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$|^https://[a-z0-9-]+\.onrender\.com$"
+
+ROOM_CODE_RE = re.compile(r"^[a-z0-9]{6}$")
+
+# Temporary in-memory room store (RAM only — no database / no persistent disk)
 ROOM_LOCK = threading.RLock()
 ROOMS: Dict[str, dict] = {}
 DISCONNECT_TASKS: Dict[tuple, asyncio.Task] = {}
@@ -117,11 +130,11 @@ DEFAULT_WORD_BANK = [
     {"word": "Sundarbans", "hint": "Forest", "similar": "Mekong Delta"},
 ]
 
-EXCEL_CACHE = {"mtime": None, "words": [], "by_category": {}}
+EXCEL_CACHE = {"mtime": None, "words": [], "by_category": {}, "error": None}
 
 
 # ---------------------------------------------------------------------------
-# Simple Sliding-Window Rate Limiter (brute-force protection for reconnect)
+# Simple Sliding-Window Rate Limiter (protects create/join/reconnect)
 # ---------------------------------------------------------------------------
 class RateLimiter:
     def __init__(self):
@@ -152,93 +165,7 @@ def client_ip(request: Request) -> str:
 
 
 # ---------------------------------------------------------------------------
-# SQLite Persistence (rooms survive server restarts & cloud redeploys)
-# ---------------------------------------------------------------------------
-def init_db():
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS rooms (
-                code TEXT PRIMARY KEY,
-                state_json TEXT NOT NULL,
-                updated_at REAL NOT NULL
-            )
-            """
-        )
-        conn.commit()
-
-
-def _serialize_room(room: dict) -> str:
-    data = dict(room)
-    data["kickedIds"] = list(room.get("kickedIds", set()))
-    data["usedWordKeys"] = [list(k) for k in room.get("usedWordKeys", set())]
-    return json.dumps(data)
-
-
-def _deserialize_room(raw: str) -> dict:
-    data = json.loads(raw)
-    data["kickedIds"] = set(data.get("kickedIds", []))
-    data["usedWordKeys"] = {
-        tuple(k) if isinstance(k, list) else k
-        for k in data.get("usedWordKeys", [])
-    }
-    return data
-
-
-def save_room(room: dict):
-    try:
-        key = room["code"].upper()
-        raw = _serialize_room(room)
-        with sqlite3.connect(DB_PATH) as conn:
-            conn.execute(
-                """
-                INSERT INTO rooms (code, state_json, updated_at)
-                VALUES (?, ?, ?)
-                ON CONFLICT(code) DO UPDATE SET
-                    state_json = excluded.state_json,
-                    updated_at = excluded.updated_at
-                """,
-                (key, raw, float(room.get("updatedAt", time.time()))),
-            )
-            conn.commit()
-    except Exception as exc:
-        print(f"Warning: failed to persist room: {exc}")
-
-
-def delete_room_db(code: str):
-    try:
-        with sqlite3.connect(DB_PATH) as conn:
-            conn.execute("DELETE FROM rooms WHERE code = ?", (code.upper(),))
-            conn.commit()
-    except Exception as exc:
-        print(f"Warning: failed to delete room from DB: {exc}")
-
-
-def load_rooms_from_db():
-    init_db()
-    cutoff = time.time() - ROOM_TTL_SECONDS
-    loaded = 0
-    try:
-        with sqlite3.connect(DB_PATH) as conn:
-            conn.execute("DELETE FROM rooms WHERE updated_at < ?", (cutoff,))
-            conn.commit()
-            rows = conn.execute("SELECT code, state_json FROM rooms").fetchall()
-        with ROOM_LOCK:
-            for code, raw in rows:
-                try:
-                    ROOMS[code] = _deserialize_room(raw)
-                    loaded += 1
-                except Exception:
-                    pass
-    except Exception as exc:
-        print(f"Warning: failed to load rooms from DB: {exc}")
-    if loaded:
-        print(f"Restored {loaded} active room(s) from SQLite.")
-
-
-# ---------------------------------------------------------------------------
-# WebSocket Connection Manager (per-player private state push)
+# WebSocket Connection Manager (strictly isolated per room)
 # ---------------------------------------------------------------------------
 class ConnectionManager:
     def __init__(self):
@@ -302,26 +229,56 @@ class ConnectionManager:
 
         for pid, ws, payload in targets:
             try:
-                await ws.send_json(payload)
+                await asyncio.wait_for(ws.send_json(payload), timeout=2.0)
                 if payload["type"] in ("kicked", "room_closed"):
-                    await ws.close(code=1000)
+                    await asyncio.wait_for(ws.close(code=1000), timeout=1.0)
                     self.disconnect(key, pid, ws)
             except Exception:
                 self.disconnect(key, pid, ws)
+
+    async def close_room(self, code: str, reason: str = "Room was disbanded by the host."):
+        key = code.upper()
+        room_map = self._rooms.get(key)
+        if not room_map:
+            return
+        targets = [
+            (pid, ws)
+            for pid, sockets in list(room_map.items())
+            for ws in list(sockets)
+        ]
+        for pid, ws in targets:
+            try:
+                await asyncio.wait_for(
+                    ws.send_json({"type": "room_closed", "error": reason}),
+                    timeout=2.0,
+                )
+            except Exception:
+                pass
+            try:
+                await asyncio.wait_for(ws.close(code=1000), timeout=1.0)
+            except Exception:
+                pass
+            self.disconnect(key, pid, ws)
+        self._rooms.pop(key, None)
 
     async def send_kicked(self, code: str, player_id: str):
         key = code.upper()
         room_map = self._rooms.get(key)
         if not room_map:
             return
-        sockets = list(room_map.get(player_id, set()))
-        for ws in sockets:
+        for ws in list(room_map.get(player_id, set())):
             try:
-                await ws.send_json({
-                    "type": "kicked",
-                    "error": "You were removed from the room by the host.",
-                })
-                await ws.close(code=1000)
+                await asyncio.wait_for(
+                    ws.send_json({
+                        "type": "kicked",
+                        "error": "You were removed from the room by the host.",
+                    }),
+                    timeout=2.0,
+                )
+            except Exception:
+                pass
+            try:
+                await asyncio.wait_for(ws.close(code=1000), timeout=1.0)
             except Exception:
                 pass
             self.disconnect(key, player_id, ws)
@@ -344,6 +301,7 @@ def _excel_col_index(cell_ref: str) -> int:
 
 def load_words_from_excel(path: str = WORDS_XLSX_PATH):
     if not os.path.exists(path):
+        EXCEL_CACHE["error"] = f"Word bank file not found: {os.path.basename(path)}"
         return DEFAULT_WORD_BANK, {}
 
     mtime = os.path.getmtime(path)
@@ -368,6 +326,7 @@ def load_words_from_excel(path: str = WORDS_XLSX_PATH):
 
             sheet_name = "xl/worksheets/sheet1.xml"
             if sheet_name not in zf.namelist():
+                EXCEL_CACHE["error"] = "Excel file missing sheet1.xml; using default word bank."
                 return DEFAULT_WORD_BANK, {}
 
             sh_root = ET.fromstring(zf.read(sheet_name))
@@ -414,15 +373,18 @@ def load_words_from_excel(path: str = WORDS_XLSX_PATH):
             entries.append({"category": category, "word": word})
 
         if not entries:
+            EXCEL_CACHE["error"] = "Excel file contains no valid (Category, Word) rows; using default word bank."
             return DEFAULT_WORD_BANK, {}
 
         EXCEL_CACHE["mtime"] = mtime
         EXCEL_CACHE["words"] = entries
         EXCEL_CACHE["by_category"] = by_category
+        EXCEL_CACHE["error"] = None
         print(f"Loaded {len(entries)} words across {len(by_category)} categories from {os.path.basename(path)}")
         return entries, by_category
     except Exception as exc:
-        print(f"Warning: failed to load {path}: {exc}")
+        EXCEL_CACHE["error"] = f"Failed to load Excel word bank: {exc}"
+        print(f"Warning: {EXCEL_CACHE['error']}")
         return DEFAULT_WORD_BANK, {}
 
 
@@ -468,11 +430,15 @@ def pick_random_round_word(room: dict) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Game Helpers & State Machine
+# Room Helpers & Game State Machine
 # ---------------------------------------------------------------------------
+def normalize_room_code(raw: str) -> str:
+    return str(raw or "").strip().lower()
+
+
 def generate_room_code() -> str:
     chars = string.ascii_lowercase + string.digits
-    for _ in range(100):
+    for _ in range(200):
         code = "".join(random.choice(chars) for _ in range(6))
         if code.upper() not in ROOMS:
             return code
@@ -504,6 +470,33 @@ def find_player(room: dict, player_id: str = "", player_name: str = "") -> Optio
     return None
 
 
+def cancel_room_disconnect_tasks(room_key: str):
+    stale_keys = [k for k in DISCONNECT_TASKS if k[0] == room_key]
+    for k in stale_keys:
+        task = DISCONNECT_TASKS.pop(k, None)
+        if task:
+            task.cancel()
+
+
+def delete_room_from_ram(code: str) -> bool:
+    key = code.upper()
+    cancel_room_disconnect_tasks(key)
+    with ROOM_LOCK:
+        existed = key in ROOMS
+        ROOMS.pop(key, None)
+        return existed
+
+
+def cleanup_old_rooms() -> List[str]:
+    cutoff = time.time() - ROOM_TTL_SECONDS
+    with ROOM_LOCK:
+        stale = [k for k, v in ROOMS.items() if v.get("updatedAt", 0) < cutoff]
+        for k in stale:
+            cancel_room_disconnect_tasks(k)
+            ROOMS.pop(k, None)
+        return stale
+
+
 def resolve_start_countdown_if_due(room: dict) -> bool:
     if room["phase"] != "starting":
         return False
@@ -514,7 +507,6 @@ def resolve_start_countdown_if_due(room: dict) -> bool:
     room["startCountdownEndsAt"] = None
     room["version"] += 1
     room["updatedAt"] = time.time()
-    save_room(room)
     return True
 
 
@@ -603,7 +595,6 @@ def resolve_countdown_if_due(room: dict) -> bool:
     room["countdownEndsAt"] = None
     room["version"] += 1
     room["updatedAt"] = time.time()
-    save_room(room)
     return True
 
 
@@ -641,6 +632,8 @@ def sanitize_room(room: dict, viewer_name: str = "", viewer_id: str = "") -> dic
 
     players_out = []
     for p in room["players"]:
+        if not p.get("reconnectCode"):
+            p["reconnectCode"] = generate_reconnect_code(room)
         is_disc = bool(p.get("isDisconnected", False))
         p_out = {
             "id": p.get("id", ""),
@@ -653,7 +646,8 @@ def sanitize_room(room: dict, viewer_name: str = "", viewer_id: str = "") -> dic
             "hasVoted": p["name"].lower() in voted_set,
             "isDisconnected": is_disc,
         }
-        if is_host and is_disc and p.get("reconnectCode"):
+        # Only the room host can view players' 8-digit reconnect passwords
+        if is_host and p.get("reconnectCode"):
             p_out["reconnectCode"] = p["reconnectCode"]
         players_out.append(p_out)
 
@@ -700,14 +694,6 @@ def sanitize_room(room: dict, viewer_name: str = "", viewer_id: str = "") -> dic
     }
 
 
-def cleanup_old_rooms():
-    cutoff = time.time() - ROOM_TTL_SECONDS
-    stale = [k for k, v in ROOMS.items() if v.get("updatedAt", 0) < cutoff]
-    for k in stale:
-        del ROOMS[k]
-        delete_room_db(k)
-
-
 def mark_player_left(code: str, actor_id: str = "", actor_name: str = "") -> dict:
     key = code.upper()
     with ROOM_LOCK:
@@ -724,8 +710,7 @@ def mark_player_left(code: str, actor_id: str = "", actor_name: str = "") -> dic
             if p["id"] != me["id"] and not p.get("isDisconnected")
         ]
         if not other_connected:
-            del ROOMS[key]
-            delete_room_db(key)
+            delete_room_from_ram(key)
             return {"ok": True, "deleted": True}
 
         if is_active_game:
@@ -738,7 +723,6 @@ def mark_player_left(code: str, actor_id: str = "", actor_name: str = "") -> dic
                 room["host"] = other_connected[0]["name"]
             room["version"] += 1
             room["updatedAt"] = time.time()
-            save_room(room)
             return {"ok": True, "disconnected": True}
 
         room["players"] = [p for p in room["players"] if p["id"] != me["id"]]
@@ -753,33 +737,36 @@ def mark_player_left(code: str, actor_id: str = "", actor_name: str = "") -> dic
             room["host"] = other_connected[0]["name"]
         room["version"] += 1
         room["updatedAt"] = time.time()
-        save_room(room)
         return {"ok": True}
 
 
 # ---------------------------------------------------------------------------
-# Background Timer & Cleanup Loop
+# Background Timer & Abandoned Room Cleanup Loop
 # ---------------------------------------------------------------------------
 async def background_tick_loop():
     last_cleanup = time.time()
     while True:
         await asyncio.sleep(0.2)
-        changed_codes = []
+        changed_codes: List[str] = []
+        expired_codes: List[str] = []
+
         with ROOM_LOCK:
             for code, room in list(ROOMS.items()):
                 if resolve_start_countdown_if_due(room) or resolve_countdown_if_due(room):
                     changed_codes.append(code)
             if time.time() - last_cleanup > 60:
-                cleanup_old_rooms()
+                expired_codes = cleanup_old_rooms()
                 last_cleanup = time.time()
+
         for code in changed_codes:
             await WS_MANAGER.broadcast_room(code)
+        for code in expired_codes:
+            await WS_MANAGER.close_room(code, reason="Room expired due to inactivity.")
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     load_words_from_excel()
-    load_rooms_from_db()
     task = asyncio.create_task(background_tick_loop())
     try:
         yield
@@ -794,11 +781,12 @@ async def lifespan(_app: FastAPI):
 # ---------------------------------------------------------------------------
 # FastAPI App
 # ---------------------------------------------------------------------------
-app = FastAPI(title="Imposter Game Backend", version="2.0.0", lifespan=lifespan)
+app = FastAPI(title="Imposter Game Backend", version="2.1.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=ALLOWED_ORIGINS if ALLOWED_ORIGINS != ["*"] else ["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_origin_regex=ALLOW_ORIGIN_REGEX,
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type"],
@@ -849,11 +837,13 @@ async def health():
     return {
         "ok": True,
         "status": "healthy",
+        "storage": "in-memory",
         "uptimeSeconds": round(time.time() - STARTED_AT, 1),
         "activeRooms": room_count,
         "connectedSockets": WS_MANAGER.total_sockets(),
         "wordsLoaded": len(entries),
         "categoriesLoaded": len(by_cat) if by_cat else len({w["hint"] for w in DEFAULT_WORD_BANK}),
+        "wordBankError": EXCEL_CACHE.get("error"),
     }
 
 
@@ -887,6 +877,7 @@ async def get_words():
             "total": len(DEFAULT_WORD_BANK),
             "categories": sorted({w["hint"] for w in DEFAULT_WORD_BANK}),
             "words": DEFAULT_WORD_BANK,
+            "warning": EXCEL_CACHE.get("error"),
         }
 
 
@@ -895,9 +886,16 @@ async def get_words():
 # ---------------------------------------------------------------------------
 @app.get("/api/rooms/{code}")
 async def get_room(code: str, player: str = "", playerId: str = ""):
+    norm_code = normalize_room_code(code)
+    if not ROOM_CODE_RE.match(norm_code):
+        return JSONResponse(status_code=400, content={"ok": False, "error": "Invalid room code format."})
+
+    expired = cleanup_old_rooms()
+    for exp_code in expired:
+        await WS_MANAGER.close_room(exp_code, reason="Room expired due to inactivity.")
+
     with ROOM_LOCK:
-        cleanup_old_rooms()
-        room = ROOMS.get(code.upper())
+        room = ROOMS.get(norm_code.upper())
         if not room:
             return JSONResponse(status_code=404, content={"ok": False, "error": "Room not found."})
         if playerId and playerId in room.get("kickedIds", set()):
@@ -930,8 +928,11 @@ async def create_room(request: Request):
     clue_mode = "similar" if data.get("clueMode") == "similar" else "hint"
     match_mode = "single_vote" if data.get("matchMode") == "single_vote" else "until_found"
 
+    expired = cleanup_old_rooms()
+    for exp_code in expired:
+        await WS_MANAGER.close_room(exp_code, reason="Room expired due to inactivity.")
+
     with ROOM_LOCK:
-        cleanup_old_rooms()
         code = generate_room_code()
         theme = random.choice(ROOM_THEMES)
         host_id = generate_player_id()
@@ -977,7 +978,6 @@ async def create_room(request: Request):
             "updatedAt": time.time(),
         }
         ROOMS[code.upper()] = room
-        save_room(room)
         return {"ok": True, "room": sanitize_room(room, name, host_id)}
 
 
@@ -991,17 +991,22 @@ async def join_room(request: Request):
         return JSONResponse(status_code=400, content={"ok": False, "error": "Invalid JSON body."})
 
     name = str(data.get("name", "")).strip()
-    code = str(data.get("code", "")).strip()
-    if not name or not code:
+    norm_code = normalize_room_code(data.get("code", ""))
+    if not name or not norm_code:
         return JSONResponse(status_code=400, content={"ok": False, "error": "Please enter both your name and room code."})
+    if not ROOM_CODE_RE.match(norm_code):
+        return JSONResponse(status_code=400, content={"ok": False, "error": "Room code must be 6 lowercase letters/numbers."})
     if len(name) > 24:
         return JSONResponse(status_code=400, content={"ok": False, "error": "Name must be 24 characters or fewer."})
 
+    expired = cleanup_old_rooms()
+    for exp_code in expired:
+        await WS_MANAGER.close_room(exp_code, reason="Room expired due to inactivity.")
+
     with ROOM_LOCK:
-        cleanup_old_rooms()
-        room = ROOMS.get(code.upper())
+        room = ROOMS.get(norm_code.upper())
         if not room:
-            return JSONResponse(status_code=404, content={"ok": False, "error": f'Room "{code}" not found! Check the code.'})
+            return JSONResponse(status_code=404, content={"ok": False, "error": f'Room "{norm_code}" not found! Check the code.'})
         if len(room["players"]) >= MAX_PLAYERS_PER_ROOM:
             return JSONResponse(status_code=400, content={"ok": False, "error": f"Room is full (max {MAX_PLAYERS_PER_ROOM} players)."})
 
@@ -1016,6 +1021,7 @@ async def join_room(request: Request):
 
         color = ROOM_COLORS[len(room["players"]) % len(ROOM_COLORS)]
         pid = generate_player_id()
+        reconnect_code = generate_reconnect_code(room)
         room["players"].append(
             {
                 "id": pid,
@@ -1025,22 +1031,20 @@ async def join_room(request: Request):
                 "isEliminated": False,
                 "isImposter": False,
                 "isDisconnected": False,
-                "reconnectCode": None,
+                "reconnectCode": reconnect_code,
                 "color": color,
             }
         )
         room["version"] += 1
         room["updatedAt"] = time.time()
-        save_room(room)
         payload = sanitize_room(room, name, pid)
 
-    await WS_MANAGER.broadcast_room(code)
+    await WS_MANAGER.broadcast_room(norm_code)
     return {"ok": True, "room": payload}
 
 
 @app.post("/api/rooms/reconnect")
 async def reconnect_room(request: Request):
-    # Stricter rate limit to stop password brute-forcing online
     if not RATE_LIMITER.allow(f"reconnect:{client_ip(request)}", limit=20, window_sec=60):
         return JSONResponse(status_code=429, content={"ok": False, "error": "Too many attempts. Please wait a minute."})
     try:
@@ -1048,37 +1052,44 @@ async def reconnect_room(request: Request):
     except Exception:
         return JSONResponse(status_code=400, content={"ok": False, "error": "Invalid JSON body."})
 
-    code = str(data.get("code", "")).strip()
+    norm_code = normalize_room_code(data.get("code", ""))
     password = "".join(ch for ch in str(data.get("password", "")) if ch.isdigit())
-    if not code or len(password) != 8:
+    if not norm_code or len(password) != 8:
         return JSONResponse(status_code=400, content={"ok": False, "error": "Enter the room code and valid 8-digit password."})
+    if not ROOM_CODE_RE.match(norm_code):
+        return JSONResponse(status_code=400, content={"ok": False, "error": "Room code must be 6 lowercase letters/numbers."})
+
+    expired = cleanup_old_rooms()
+    for exp_code in expired:
+        await WS_MANAGER.close_room(exp_code, reason="Room expired due to inactivity.")
 
     with ROOM_LOCK:
-        cleanup_old_rooms()
-        room = ROOMS.get(code.upper())
+        room = ROOMS.get(norm_code.upper())
         if not room:
-            return JSONResponse(status_code=404, content={"ok": False, "error": f'Room "{code}" not found! Check the code.'})
+            return JSONResponse(status_code=404, content={"ok": False, "error": f'Room "{norm_code}" not found! Check the code.'})
 
         target = next(
-            (p for p in room["players"] if p.get("isDisconnected") and p.get("reconnectCode") == password),
+            (p for p in room["players"] if p.get("reconnectCode") == password),
             None,
         )
         if not target:
             return JSONResponse(status_code=401, content={"ok": False, "error": "Invalid 8-digit password! Ask the host for the correct code."})
 
         target["isDisconnected"] = False
-        target["reconnectCode"] = None
         room["version"] += 1
         room["updatedAt"] = time.time()
-        save_room(room)
         payload = sanitize_room(room, target["name"], target["id"])
 
-    await WS_MANAGER.broadcast_room(code)
+    await WS_MANAGER.broadcast_room(norm_code)
     return {"ok": True, "room": payload}
 
 
 @app.post("/api/rooms/{code}/{action}")
 async def room_action(code: str, action: str, request: Request):
+    norm_code = normalize_room_code(code)
+    if not ROOM_CODE_RE.match(norm_code):
+        return JSONResponse(status_code=400, content={"ok": False, "error": "Invalid room code format."})
+
     try:
         data = await request.json()
     except Exception:
@@ -1086,10 +1097,11 @@ async def room_action(code: str, action: str, request: Request):
 
     actor = str(data.get("player", "")).strip()
     actor_id = str(data.get("playerId", "")).strip()
-    key = code.upper()
+    key = norm_code.upper()
 
     kick_target_id: Optional[str] = None
     should_broadcast = False
+    should_close_room = False
 
     with ROOM_LOCK:
         room = ROOMS.get(key)
@@ -1131,57 +1143,11 @@ async def room_action(code: str, action: str, request: Request):
             room["phase"] = "starting"
             room["version"] += 1
             room["updatedAt"] = time.time()
-            save_room(room)
             result = {"ok": True, "room": sanitize_room(room, actor_name_resolved, actor_id)}
             should_broadcast = True
 
         elif action == "rename_player":
-            if not actor_obj or not actor_obj["isHost"]:
-                return JSONResponse(status_code=403, content={"ok": False, "error": "Only the host can edit player names."})
-            target_id = str(data.get("targetId", "")).strip()
-            target_name = str(data.get("targetName", "")).strip()
-            new_name = str(data.get("newName", "")).strip()
-            if not new_name:
-                return JSONResponse(status_code=400, content={"ok": False, "error": "Name cannot be empty!"})
-            if len(new_name) > 24:
-                return JSONResponse(status_code=400, content={"ok": False, "error": "Name must be 24 characters or fewer."})
-            target = find_player(room, target_id, target_name)
-            if not target:
-                return JSONResponse(status_code=404, content={"ok": False, "error": "Player not found."})
-            collision = next(
-                (p for p in room["players"] if p["id"] != target["id"] and p["name"].lower() == new_name.lower()),
-                None,
-            )
-            if collision:
-                return JSONResponse(status_code=409, content={"ok": False, "error": f'Name "{new_name}" is already taken!'})
-
-            old_name = target["name"]
-            target["name"] = new_name
-            if target["isHost"]:
-                room["host"] = new_name
-            room["readyPlayers"] = [new_name if n == old_name else n for n in room.get("readyPlayers", [])]
-            old_votes = room.get("votes") or {}
-            room["votes"] = {
-                (new_name if k == old_name else k): (new_name if v == old_name else v)
-                for k, v in old_votes.items()
-            }
-            if room.get("selectedVotePlayer") == old_name:
-                room["selectedVotePlayer"] = new_name
-            old_tally = room.get("voteTally") or {}
-            room["voteTally"] = {(new_name if k == old_name else k): v for k, v in old_tally.items()}
-            last_res = room.get("lastVoteResult")
-            if last_res:
-                if last_res.get("targetName") == old_name:
-                    last_res["targetName"] = new_name
-                if last_res.get("voteTally"):
-                    last_res["voteTally"] = {(new_name if k == old_name else k): v for k, v in last_res["voteTally"].items()}
-                if last_res.get("revealedImposters"):
-                    last_res["revealedImposters"] = [new_name if n == old_name else n for n in last_res["revealedImposters"]]
-            room["version"] += 1
-            room["updatedAt"] = time.time()
-            save_room(room)
-            result = {"ok": True, "room": sanitize_room(room, actor_obj["name"], actor_obj["id"])}
-            should_broadcast = True
+            return JSONResponse(status_code=403, content={"ok": False, "error": "Renaming players is disabled."})
 
         elif action == "kick_player":
             if not actor_obj or not actor_obj["isHost"]:
@@ -1207,31 +1173,31 @@ async def room_action(code: str, action: str, request: Request):
                 finalize_votes_if_complete(room)
             room["version"] += 1
             room["updatedAt"] = time.time()
-            save_room(room)
             result = {"ok": True, "room": sanitize_room(room, actor_obj["name"], actor_obj["id"])}
             should_broadcast = True
 
         elif action == "ready":
-            me = actor_obj
-            if me and not any(n.lower() == me["name"].lower() for n in room["readyPlayers"]):
-                room["readyPlayers"].append(me["name"])
+            if not actor_obj:
+                return JSONResponse(status_code=404, content={"ok": False, "error": "Player not found in room."})
+            if not any(n.lower() == actor_obj["name"].lower() for n in room["readyPlayers"]):
+                room["readyPlayers"].append(actor_obj["name"])
             if room["phase"] == "game" and len(room["readyPlayers"]) >= len(room["players"]):
                 room["phase"] = "voting"
             room["version"] += 1
             room["updatedAt"] = time.time()
-            save_room(room)
             result = {"ok": True, "room": sanitize_room(room, actor_name_resolved, actor_id)}
             should_broadcast = True
 
         elif action == "open_voting":
-            if actor_obj and actor_obj["isHost"] and room["phase"] == "game":
+            if not actor_obj or not actor_obj["isHost"]:
+                return JSONResponse(status_code=403, content={"ok": False, "error": "Only the host can open voting."})
+            if room["phase"] == "game":
                 room["phase"] = "voting"
                 room["votes"] = {}
                 room["voteTally"] = {}
                 room["wasTie"] = False
                 room["version"] += 1
                 room["updatedAt"] = time.time()
-                save_room(room)
                 should_broadcast = True
             result = {"ok": True, "room": sanitize_room(room, actor_name_resolved, actor_id)}
 
@@ -1259,7 +1225,6 @@ async def room_action(code: str, action: str, request: Request):
             room["version"] += 1
             room["updatedAt"] = time.time()
             finalize_votes_if_complete(room)
-            save_room(room)
             result = {"ok": True, "room": sanitize_room(room, actor_name_resolved, actor_id)}
             should_broadcast = True
 
@@ -1278,21 +1243,33 @@ async def room_action(code: str, action: str, request: Request):
                 room["selectedVotePlayer"] = None
             room["version"] += 1
             room["updatedAt"] = time.time()
-            save_room(room)
             result = {"ok": True, "room": sanitize_room(room, actor_name_resolved, actor_id)}
             should_broadcast = True
 
+        elif action == "disband":
+            if not actor_obj or not actor_obj["isHost"]:
+                return JSONResponse(status_code=403, content={"ok": False, "error": "Only the host can disband the room."})
+            delete_room_from_ram(key)
+            result = {"ok": True, "deleted": True}
+            should_close_room = True
+
         elif action == "leave":
-            result = mark_player_left(code, actor_id, actor)
-            should_broadcast = True
+            result = mark_player_left(norm_code, actor_id, actor)
+            if result.get("deleted"):
+                should_close_room = True
+            else:
+                should_broadcast = True
 
         else:
             return JSONResponse(status_code=404, content={"ok": False, "error": "Unknown room action."})
 
+    if should_close_room:
+        await WS_MANAGER.close_room(norm_code, reason="Room was closed.")
+        return result
     if kick_target_id:
-        await WS_MANAGER.send_kicked(code, kick_target_id)
+        await WS_MANAGER.send_kicked(norm_code, kick_target_id)
     if should_broadcast:
-        await WS_MANAGER.broadcast_room(code)
+        await WS_MANAGER.broadcast_room(norm_code)
     return result
 
 
@@ -1311,21 +1288,31 @@ async def _delayed_ws_disconnect(code: str, player_id: str):
     with ROOM_LOCK:
         room = ROOMS.get(code.upper())
         if not room:
+            # Room was already deleted — do nothing and never recreate it
             return
-        # Only auto-mark disconnected if player dropped during an active round
         if room["phase"] not in ("starting", "game", "voting", "countdown", "result"):
             return
         p = find_player(room, player_id=player_id)
         if not p or p.get("isDisconnected"):
             return
-    mark_player_left(code, actor_id=player_id)
-    await WS_MANAGER.broadcast_room(code)
+    res = mark_player_left(code, actor_id=player_id)
+    if res.get("deleted"):
+        await WS_MANAGER.close_room(code, reason="Room was closed.")
+    else:
+        await WS_MANAGER.broadcast_room(code)
 
 
 @app.websocket("/ws/rooms/{code}")
 async def room_websocket(websocket: WebSocket, code: str, playerId: str = "", player: str = ""):
-    key = code.upper()
+    norm_code = normalize_room_code(code)
+    key = norm_code.upper()
+
     with ROOM_LOCK:
+        if not ROOM_CODE_RE.match(norm_code):
+            await websocket.accept()
+            await websocket.send_json({"type": "room_closed", "error": "Invalid room code."})
+            await websocket.close(code=1000)
+            return
         room = ROOMS.get(key)
         if not room:
             await websocket.accept()
@@ -1346,7 +1333,6 @@ async def room_websocket(websocket: WebSocket, code: str, playerId: str = "", pl
         pid = me["id"]
         initial_state = sanitize_room(room, viewer_id=pid)
 
-    # Cancel any pending disconnect grace task (e.g. quick page refresh!)
     disc_key = (key, pid)
     pending = DISCONNECT_TASKS.pop(disc_key, None)
     if pending:
@@ -1367,8 +1353,11 @@ async def room_websocket(websocket: WebSocket, code: str, playerId: str = "", pl
     finally:
         WS_MANAGER.disconnect(key, pid, websocket)
         if not WS_MANAGER.has_active_socket(key, pid):
-            # Give a short grace window for page refreshes / momentary mobile handoffs
+            # Avoid scheduling a disconnect task if the room was already deleted
+            with ROOM_LOCK:
+                if key not in ROOMS:
+                    return
             old = DISCONNECT_TASKS.pop(disc_key, None)
             if old:
                 old.cancel()
-            DISCONNECT_TASKS[disc_key] = asyncio.create_task(_delayed_ws_disconnect(key, pid))
+            DISCONNECT_TASKS[disc_key] = asyncio.create_task(_delayed_ws_disconnect(norm_code, pid))

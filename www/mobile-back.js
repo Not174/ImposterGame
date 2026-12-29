@@ -16,8 +16,8 @@
             if (typeof window.closeExitModal === "function") window.closeExitModal();
             return true;
         }
-        if (isVisible("rename-modal")) {
-            if (typeof window.closeRenameModal === "function") window.closeRenameModal();
+        if (isVisible("password-modal")) {
+            if (typeof window.closePasswordModal === "function") window.closePasswordModal();
             return true;
         }
         if (isVisible("kick-modal")) {
