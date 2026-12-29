@@ -512,7 +512,7 @@
         </div>
 
         <!-- Room Lobby Card (Full-Screen Mobile Layout) -->
-        <div id="lobby-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/45 backdrop-blur-sm flex flex-col px-4 pb-4 sm:px-6 sm:pb-6 top-safe-pad overflow-hidden">
+        <div id="lobby-card" class="fixed inset-0 z-20 hidden fade-in bg-transparent flex flex-col px-4 pb-4 sm:px-6 sm:pb-6 top-safe-pad overflow-hidden">
             <div class="w-full max-w-2xl mx-auto h-full flex flex-col text-center">
                 <button onclick="leaveRoom()" class="fixed top-control-pos right-4 z-40 text-rose-300 hover:text-white text-sm font-bold px-4 py-2.5 min-h-[44px] rounded-xl bg-slate-900/90 hover:bg-rose-600/80 border border-rose-500/40 shadow-lg backdrop-blur-md flex items-center gap-2 transition-colors">
                     <i class="fa-solid fa-arrow-right-from-bracket text-base"></i> Leave Room
@@ -610,7 +610,7 @@
         </div>
 
         <!-- Voting Card (Full-Screen Mobile Layout) -->
-        <div id="voting-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/45 backdrop-blur-sm flex flex-col px-4 pb-4 sm:px-6 sm:pb-6 top-safe-pad overflow-hidden">
+        <div id="voting-card" class="fixed inset-0 z-20 hidden fade-in bg-transparent flex flex-col px-4 pb-4 sm:px-6 sm:pb-6 top-safe-pad overflow-hidden">
             <div class="w-full max-w-2xl mx-auto h-full flex flex-col text-center">
                 <div class="flex items-center justify-between mb-3 shrink-0">
                     <span class="px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-xs font-semibold flex items-center gap-1.5">
@@ -639,7 +639,7 @@
         </div>
 
         <!-- Vote Waiting / Live Status Card (Full-Screen Mobile Layout) -->
-        <div id="vote-wait-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/45 backdrop-blur-sm flex flex-col px-4 pb-4 sm:px-6 sm:pb-6 top-safe-pad overflow-hidden">
+        <div id="vote-wait-card" class="fixed inset-0 z-20 hidden fade-in bg-transparent flex flex-col px-4 pb-4 sm:px-6 sm:pb-6 top-safe-pad overflow-hidden">
             <div class="w-full max-w-2xl mx-auto h-full flex flex-col text-center">
                 <div class="flex items-center justify-between mb-3 shrink-0">
                     <span class="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center gap-1.5">
@@ -660,7 +660,7 @@
         </div>
 
         <!-- 3-Second Countdown Overlay (Full-Screen Mobile Layout) -->
-        <div id="countdown-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/45 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
+        <div id="countdown-card" class="fixed inset-0 z-20 hidden fade-in bg-transparent flex flex-col items-center justify-center p-6 text-center">
             <div class="w-full max-w-md mx-auto">
                 <p class="text-slate-300 text-sm uppercase tracking-widest font-semibold mb-3">Most voted player</p>
                 <h3 id="voted-out-name" class="text-4xl sm:text-5xl font-black text-amber-400 mb-2">---</h3>
@@ -671,7 +671,7 @@
         </div>
 
         <!-- Vote Result Card (Full-Screen Mobile Layout, Top-Aligned) -->
-        <div id="result-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/45 backdrop-blur-sm flex flex-col px-4 pb-4 sm:px-6 sm:pb-6 top-safe-pad overflow-hidden">
+        <div id="result-card" class="fixed inset-0 z-20 hidden fade-in bg-transparent flex flex-col px-4 pb-4 sm:px-6 sm:pb-6 top-safe-pad overflow-hidden">
             <div class="w-full max-w-2xl mx-auto h-full flex flex-col text-center">
                 <div class="shrink-0 pt-2 pb-4">
                     <div id="result-icon-wrapper" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl mx-auto flex items-center justify-center text-3xl sm:text-4xl mb-3 border">
@@ -712,7 +712,7 @@
         </div>
 
         <!-- Leaderboard Card (Full-Screen Mobile Layout) -->
-        <div id="leaderboard-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/45 backdrop-blur-sm flex flex-col px-4 pb-4 sm:px-6 sm:pb-6 top-safe-pad overflow-hidden">
+        <div id="leaderboard-card" class="fixed inset-0 z-20 hidden fade-in bg-transparent flex flex-col px-4 pb-4 sm:px-6 sm:pb-6 top-safe-pad overflow-hidden">
             <div class="w-full max-w-2xl mx-auto h-full flex flex-col text-center">
                 <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-500/20 border border-amber-500/30 text-amber-400 text-3xl mb-3 mx-auto shrink-0">
                     <i class="fa-solid fa-ranking-star"></i>
@@ -1626,7 +1626,13 @@
                 return;
             }
             document.body.style.backgroundColor = theme.bg;
-            document.body.style.backgroundImage = theme.grad;
+            // Render a vivid dual-glow + tinted gradient so every room theme looks clearly distinct
+            const accent = theme.hex || '#6366f1';
+            document.body.style.backgroundImage = `
+                radial-gradient(circle at 18% 18%, color-mix(in srgb, ${accent} 48%, transparent) 0%, transparent 52%),
+                radial-gradient(circle at 82% 82%, color-mix(in srgb, ${accent} 34%, transparent) 0%, transparent 55%),
+                linear-gradient(155deg, color-mix(in srgb, ${accent} 22%, ${theme.bg}) 0%, ${theme.bg} 58%, #070b14 100%)
+            `;
             applyRevealSliderColor();
             if (badge) {
                 badge.style.color = theme.hex;
