@@ -120,12 +120,17 @@
             transform: translateY(-92%);
         }
 
-        /* Comfortable positioning & sizing for top floating controls on mobile APKs */
+        /* Comfortable positioning & sizing for top floating controls on mobile APKs.
+           Uses !important so Tailwind utility classes (like p-4) cannot override safe top clearance. */
         .top-control-pos {
-            top: max(2.25rem, calc(env(safe-area-inset-top, 0px) + 1rem));
+            top: max(2.65rem, calc(env(safe-area-inset-top, 0px) + 0.75rem)) !important;
         }
         .top-safe-pad {
-            padding-top: max(6.25rem, calc(env(safe-area-inset-top, 0px) + 5rem));
+            padding-top: max(6.25rem, calc(env(safe-area-inset-top, 0px) + 4.35rem)) !important;
+        }
+        .safe-screen-pad {
+            padding-top: max(2.65rem, calc(env(safe-area-inset-top, 0px) + 0.75rem)) !important;
+            padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px)) !important;
         }
     </style>
 </head>
@@ -212,15 +217,28 @@
         </div>
 
         <!-- Single Device (Pass & Play) Setup Card -->
-        <div id="single-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/95 backdrop-blur-md flex flex-col p-4 sm:p-6 overflow-hidden">
+        <div id="single-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/95 backdrop-blur-md flex flex-col px-4 sm:px-6 safe-screen-pad overflow-hidden">
             <div class="w-full max-w-2xl mx-auto h-full flex flex-col">
-                <div class="flex items-center justify-between mb-3 shrink-0">
-                    <h2 class="text-xl sm:text-2xl font-bold text-white flex items-center gap-2.5">
-                        <i class="fa-solid fa-mobile-screen-button text-emerald-400"></i> Single Device Mode
-                    </h2>
-                    <button onclick="openView('home')" class="text-slate-300 hover:text-white px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 transition-colors text-xs sm:text-sm font-semibold">
-                        <i class="fa-solid fa-arrow-left mr-1.5"></i> Back
-                    </button>
+                <div class="flex items-center justify-between mb-3 shrink-0 gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <h2 class="text-lg sm:text-2xl font-bold text-white flex items-center gap-2 truncate">
+                            <i class="fa-solid fa-mobile-screen-button text-emerald-400"></i> Single Device
+                        </h2>
+                        <span id="single-round-badge" class="hidden shrink-0 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-200">Round 0</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button id="single-leaderboard-btn" type="button" onclick="openSingleLeaderboard()"
+                            class="hidden text-amber-300 hover:text-amber-100 px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 transition-colors text-xs font-bold flex items-center gap-1">
+                            <i class="fa-solid fa-trophy"></i> Scores
+                        </button>
+                        <button id="single-reset-btn" type="button" onclick="confirmResetSingleSession()"
+                            class="hidden text-rose-300 hover:text-white px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-600/80 border border-rose-500/35 transition-colors text-xs font-bold flex items-center gap-1">
+                            <i class="fa-solid fa-rotate-left"></i> Reset
+                        </button>
+                        <button onclick="openView('home')" class="text-slate-300 hover:text-white px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 transition-colors text-xs sm:text-sm font-semibold">
+                            <i class="fa-solid fa-arrow-left mr-1"></i> Back
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Add Player Form -->
@@ -483,7 +501,7 @@
         </div>
 
         <!-- Room Lobby Card (Full-Screen Mobile Layout) -->
-        <div id="lobby-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/90 backdrop-blur-md flex flex-col p-4 sm:p-6 top-safe-pad overflow-hidden">
+        <div id="lobby-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/90 backdrop-blur-md flex flex-col px-4 pb-4 sm:px-6 sm:pb-6 top-safe-pad overflow-hidden">
             <div class="w-full max-w-2xl mx-auto h-full flex flex-col text-center">
                 <button onclick="leaveRoom()" class="fixed top-control-pos right-4 z-40 text-rose-300 hover:text-white text-sm font-bold px-4 py-2.5 min-h-[44px] rounded-xl bg-slate-900/90 hover:bg-rose-600/80 border border-rose-500/40 shadow-lg backdrop-blur-md flex items-center gap-2 transition-colors">
                     <i class="fa-solid fa-arrow-right-from-bracket text-base"></i> Leave Room
@@ -581,7 +599,7 @@
         </div>
 
         <!-- Voting Card (Full-Screen Mobile Layout) -->
-        <div id="voting-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/95 backdrop-blur-md flex flex-col p-4 sm:p-6 top-safe-pad overflow-hidden">
+        <div id="voting-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/95 backdrop-blur-md flex flex-col px-4 pb-4 sm:px-6 sm:pb-6 top-safe-pad overflow-hidden">
             <div class="w-full max-w-2xl mx-auto h-full flex flex-col text-center">
                 <div class="flex items-center justify-between mb-3 shrink-0">
                     <span class="px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-xs font-semibold flex items-center gap-1.5">
@@ -610,7 +628,7 @@
         </div>
 
         <!-- Vote Waiting / Live Status Card (Full-Screen Mobile Layout) -->
-        <div id="vote-wait-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/95 backdrop-blur-md flex flex-col p-4 sm:p-6 top-safe-pad overflow-hidden">
+        <div id="vote-wait-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/95 backdrop-blur-md flex flex-col px-4 pb-4 sm:px-6 sm:pb-6 top-safe-pad overflow-hidden">
             <div class="w-full max-w-2xl mx-auto h-full flex flex-col text-center">
                 <div class="flex items-center justify-between mb-3 shrink-0">
                     <span class="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center gap-1.5">
@@ -642,7 +660,7 @@
         </div>
 
         <!-- Vote Result Card (Full-Screen Mobile Layout, Top-Aligned) -->
-        <div id="result-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/95 backdrop-blur-md flex flex-col p-4 sm:p-6 top-safe-pad overflow-hidden">
+        <div id="result-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/95 backdrop-blur-md flex flex-col px-4 pb-4 sm:px-6 sm:pb-6 top-safe-pad overflow-hidden">
             <div class="w-full max-w-2xl mx-auto h-full flex flex-col text-center">
                 <div class="shrink-0 pt-2 pb-4">
                     <div id="result-icon-wrapper" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl mx-auto flex items-center justify-center text-3xl sm:text-4xl mb-3 border">
@@ -679,7 +697,7 @@
         </div>
 
         <!-- Leaderboard Card (Full-Screen Mobile Layout) -->
-        <div id="leaderboard-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/95 backdrop-blur-md flex flex-col p-4 sm:p-6 top-safe-pad overflow-hidden">
+        <div id="leaderboard-card" class="fixed inset-0 z-20 hidden fade-in bg-slate-950/95 backdrop-blur-md flex flex-col px-4 pb-4 sm:px-6 sm:pb-6 top-safe-pad overflow-hidden">
             <div class="w-full max-w-2xl mx-auto h-full flex flex-col text-center">
                 <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-500/20 border border-amber-500/30 text-amber-400 text-3xl mb-3 mx-auto shrink-0">
                     <i class="fa-solid fa-ranking-star"></i>
@@ -811,9 +829,85 @@
         let remainingImposters = 1;
         let selectedVotePlayer = null;
         let lastVoteWasFinal = false;
+        const PLAYER_COLORS = [
+            '#f43f5e', '#38bdf8', '#facc15', '#34d399', '#c084fc',
+            '#fb923c', '#60a5fa', '#a3e635', '#f472b6', '#2dd4bf',
+            '#e879f9', '#4ade80', '#f87171', '#22d3ee', '#fbbf24',
+            '#818cf8', '#fb7185', '#38a169', '#a78bfa', '#fdba74'
+        ];
+
+        const SINGLE_SESSION_KEY = 'imposter_single_session_v1';
         let isSingleMode = false;
         let singlePlayers = [];
         let singleCurrentIndex = 0;
+        let singleRoundNumber = 0;
+        let singleRoundStartScores = {};
+        let isPopStateNav = false;
+        let currentActiveView = 'home';
+
+        function pickUniqueSingleColor() {
+            const used = new Set(singlePlayers.map(p => String(p.color || '').toLowerCase()));
+            for (const c of PLAYER_COLORS) {
+                if (!used.has(c.toLowerCase())) return c;
+            }
+            const idx = singlePlayers.length;
+            for (let offset = 0; offset < 60; offset++) {
+                const hue = Math.round(((idx + offset) * 137.508) % 360);
+                const candidate = `hsl(${hue}, 78%, 62%)`;
+                if (!used.has(candidate.toLowerCase())) return candidate;
+            }
+            return PLAYER_COLORS[idx % PLAYER_COLORS.length];
+        }
+
+        function saveSingleSession() {
+            try {
+                localStorage.setItem(SINGLE_SESSION_KEY, JSON.stringify({
+                    players: singlePlayers,
+                    roundNumber: singleRoundNumber,
+                    imposters: selectedImposters,
+                    clueMode: selectedClueMode,
+                    matchMode: selectedMatchMode
+                }));
+            } catch (e) {}
+        }
+
+        function loadSingleSession() {
+            try {
+                const raw = localStorage.getItem(SINGLE_SESSION_KEY);
+                if (!raw) return;
+                const saved = JSON.parse(raw);
+                if (Array.isArray(saved.players)) {
+                    singlePlayers = saved.players.map((p, i) => ({
+                        name: String(p.name || `Player ${i + 1}`),
+                        isHost: i === 0,
+                        score: Number(p.score || 0),
+                        roundScores: Array.isArray(p.roundScores) ? p.roundScores : [],
+                        isEliminated: false,
+                        isImposter: false,
+                        color: p.color || PLAYER_COLORS[i % PLAYER_COLORS.length]
+                    }));
+                }
+                singleRoundNumber = Number(saved.roundNumber || 0);
+                if (saved.imposters) selectedImposters = Number(saved.imposters);
+                if (saved.clueMode) selectedClueMode = saved.clueMode;
+                if (saved.matchMode) selectedMatchMode = saved.matchMode;
+            } catch (e) {}
+        }
+        loadSingleSession();
+
+        function computeRankedPlayers(list) {
+            const sorted = [...list].sort((a, b) => (b.score || 0) - (a.score || 0));
+            let prevScore = null;
+            let currentRank = 0;
+            return sorted.map((p, idx) => {
+                const sc = p.score || 0;
+                if (prevScore === null || sc !== prevScore) {
+                    currentRank = idx + 1;
+                    prevScore = sc;
+                }
+                return { player: p, rank: currentRank };
+            });
+        }
 
         // Real-time online room state (synced via server.py)
         let currentRoomCode = '';
@@ -1545,7 +1639,7 @@
             openView('home');
         }
 
-        function openView(view) {
+        function openView(view, opts = {}) {
             const views = ['home', 'create', 'join', 'single', 'lobby', 'start-countdown', 'game', 'voting', 'vote-wait', 'countdown', 'result', 'leaderboard'];
             views.forEach(v => {
                 const el = document.getElementById(`${v}-card`);
@@ -1581,6 +1675,21 @@
             const target = document.getElementById(`${view}-card`);
             if (target) target.classList.remove('hidden');
 
+            // Browser History API sync (enables native Back button & mobile edge-swipe without loops)
+            const prevView = currentActiveView;
+            currentActiveView = view;
+            if (!isPopStateNav && !opts.skipHistory && typeof window.history !== 'undefined' && window.history.pushState) {
+                const curState = window.history.state;
+                if (!curState || curState.view !== view) {
+                    const hash = view === 'home' ? window.location.pathname + window.location.search : `#${view}`;
+                    if (prevView === view || opts.replaceHistory) {
+                        window.history.replaceState({ view }, '', hash);
+                    } else {
+                        window.history.pushState({ view }, '', hash);
+                    }
+                }
+            }
+
             if (view === 'single') renderSinglePlayerList();
             if (view === 'lobby') updateLobbyUI();
             if (view === 'game') renderSecretCard();
@@ -1588,6 +1697,63 @@
             if (view === 'vote-wait') renderVoteWaitList();
             if (view === 'leaderboard') renderLeaderboard();
         }
+
+        // Seed initial history entry & handle browser Back / mobile edge-swipe safely
+        if (typeof window.history !== 'undefined' && window.history.replaceState) {
+            window.history.replaceState({ view: 'home' }, '', window.location.pathname + window.location.search);
+        }
+
+        window.addEventListener('popstate', (event) => {
+            // Close any open modal or floating popover first without losing room/game state
+            const modalClosers = [
+                ['exit-modal', closeExitModal],
+                ['password-modal', closePasswordModal],
+                ['kick-modal', closeKickModal],
+                ['leaderboard-modal', closeLeaderboardModal]
+            ];
+            for (const [id, closeFn] of modalClosers) {
+                const el = document.getElementById(id);
+                if (el && !el.classList.contains('hidden')) {
+                    closeFn();
+                    window.history.pushState({ view: currentActiveView }, '', currentActiveView === 'home' ? window.location.pathname + window.location.search : `#${currentActiveView}`);
+                    return;
+                }
+            }
+            const infoPop = document.getElementById('reconnect-info-popover');
+            if (infoPop && !infoPop.classList.contains('hidden')) {
+                infoPop.classList.add('hidden');
+                window.history.pushState({ view: currentActiveView }, '', currentActiveView === 'home' ? window.location.pathname + window.location.search : `#${currentActiveView}`);
+                return;
+            }
+
+            const targetView = (event.state && event.state.view) ? event.state.view : 'home';
+            isPopStateNav = true;
+            try {
+                // Never destroy an active online room or lose scores on browser Back
+                if (!isSingleMode && currentRoomCode) {
+                    if (['home', 'create', 'join', 'single'].includes(targetView)) {
+                        window.history.pushState({ view: currentActiveView }, '', `#${currentActiveView}`);
+                        openExitModal();
+                        return;
+                    }
+                    if (targetView === 'lobby' && currentActiveView === 'leaderboard') {
+                        localBackToLobby = true;
+                        lastKnownPhase = 'lobby';
+                        openView('lobby', { skipHistory: true });
+                        return;
+                    }
+                    openView(targetView, { skipHistory: true });
+                    return;
+                }
+                if (isSingleMode && targetView === 'single') {
+                    openView('single', { skipHistory: true });
+                    return;
+                }
+                openView(targetView, { skipHistory: true });
+            } finally {
+                isPopStateNav = false;
+            }
+        });
 
         function selectImposters(count) {
             selectedImposters = count;
@@ -1628,6 +1794,7 @@
 
         function selectSingleImposters(count) {
             selectedImposters = count;
+            saveSingleSession();
             [1, 2, 3].forEach(n => {
                 const btn = document.getElementById(`s-imp-btn-${n}`);
                 if (!btn) return;
@@ -1639,6 +1806,7 @@
 
         function selectSingleClueMode(mode) {
             selectedClueMode = mode;
+            saveSingleSession();
             const hintBtn = document.getElementById('s-clue-btn-hint');
             const similarBtn = document.getElementById('s-clue-btn-similar');
             if (mode === 'hint') {
@@ -1652,6 +1820,7 @@
 
         function selectSingleMatchMode(mode) {
             selectedMatchMode = mode;
+            saveSingleSession();
             const untilBtn = document.getElementById('s-match-btn-until_found');
             const singleBtn = document.getElementById('s-match-btn-single_vote');
             if (mode === 'until_found') {
@@ -1775,11 +1944,13 @@
                     : '';
 
                 return `
-                <li class="px-3.5 py-2.5 rounded-xl border transition-all ${isDisc ? 'bg-rose-950/25 border-rose-500/35' : 'bg-slate-800/60 border-slate-700/50'}">
+                <li class="px-3.5 py-2.5 rounded-xl border transition-all ${isDisc ? 'bg-slate-900/50 border-rose-500/35 opacity-60' : 'bg-slate-800/60 border-slate-700/50'}">
                     <div class="flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2 min-w-0 flex-wrap">
-                            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${isDisc ? '#f43f5e' : (p.color || '#94a3b8')}"></span>
-                            <span class="font-medium ${isDisc ? 'text-slate-300' : 'text-white'} truncate">${escapeHtml(p.name)}${isMe ? ' <span class="text-[11px] text-emerald-400 font-semibold">(You)</span>' : ''}</span>
+                            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${p.color || '#94a3b8'}"></span>
+                            <span class="font-medium ${isDisc ? 'text-slate-300' : 'text-white'} truncate flex items-center gap-1.5">
+                                <span class="truncate">${escapeHtml(p.name)}</span>${isMe ? '<span class="text-[11px] text-emerald-400 font-semibold">(You)</span>' : ''}${isDisc ? '<span class="w-2 h-2 rounded-full bg-rose-500 ring-2 ring-rose-500/35 shrink-0" title="Disconnected"></span>' : ''}
+                            </span>
                             ${hostBadge}
                             ${discBadge}
                         </div>
@@ -1807,33 +1978,87 @@
                 showToast('Player name already added!', 'info');
                 return;
             }
-            const color = roomThemes[singlePlayers.length % roomThemes.length].hex;
-            singlePlayers.push({ name, isHost: singlePlayers.length === 0, score: 0, isEliminated: false, isImposter: false, color });
+            const color = pickUniqueSingleColor();
+            singlePlayers.push({
+                name,
+                isHost: singlePlayers.length === 0,
+                score: 0,
+                roundScores: [],
+                isEliminated: false,
+                isImposter: false,
+                color
+            });
             input.value = '';
+            saveSingleSession();
             renderSinglePlayerList();
         }
 
         function removeSinglePlayer(index) {
             singlePlayers.splice(index, 1);
+            if (singlePlayers.length > 0 && !singlePlayers.some(p => p.isHost)) {
+                singlePlayers[0].isHost = true;
+            }
+            saveSingleSession();
             renderSinglePlayerList();
+        }
+
+        function openSingleLeaderboard() {
+            if (singlePlayers.length === 0) return;
+            isSingleMode = true;
+            isHost = true;
+            players = singlePlayers.map(p => ({ ...p }));
+            openView('leaderboard');
+        }
+
+        function confirmResetSingleSession() {
+            if (singlePlayers.length === 0 && singleRoundNumber === 0) return;
+            singleRoundNumber = 0;
+            singleRoundStartScores = {};
+            singlePlayers.forEach(p => {
+                p.score = 0;
+                p.roundScores = [];
+                p.isEliminated = false;
+                p.isImposter = false;
+            });
+            players = singlePlayers.map(p => ({ ...p }));
+            try { localStorage.removeItem(SINGLE_SESSION_KEY); } catch (e) {}
+            saveSingleSession();
+            renderSinglePlayerList();
+            showToast('Single Device session reset! Round & scores cleared.', 'info');
         }
 
         function renderSinglePlayerList() {
             const listEl = document.getElementById('single-player-list');
             const countEl = document.getElementById('single-player-count');
+            const roundBadge = document.getElementById('single-round-badge');
+            const lbBtn = document.getElementById('single-leaderboard-btn');
+            const resetBtn = document.getElementById('single-reset-btn');
             if (!listEl || !countEl) return;
             countEl.textContent = `${singlePlayers.length} ${singlePlayers.length === 1 ? 'Player' : 'Players'}`;
+
+            if (roundBadge) {
+                if (singleRoundNumber > 0) {
+                    roundBadge.classList.remove('hidden');
+                    roundBadge.textContent = `Round ${singleRoundNumber}`;
+                } else {
+                    roundBadge.classList.add('hidden');
+                }
+            }
+            if (lbBtn) lbBtn.classList.toggle('hidden', singleRoundNumber <= 0);
+            if (resetBtn) resetBtn.classList.toggle('hidden', singleRoundNumber <= 0 && !singlePlayers.some(p => (p.score || 0) > 0));
+
             if (singlePlayers.length === 0) {
                 listEl.innerHTML = '<li class="text-center text-slate-500 text-xs py-4">Add at least 3 players to start</li>';
                 return;
             }
             listEl.innerHTML = singlePlayers.map((p, idx) => `
                 <li class="flex items-center justify-between bg-slate-800/70 px-3 py-2 rounded-lg border border-slate-700/50">
-                    <span class="font-medium text-white text-sm flex items-center gap-2">
-                        <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${p.color}"></span>
-                        ${p.name}
+                    <span class="font-medium text-white text-sm flex items-center gap-2 min-w-0">
+                        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${p.color}"></span>
+                        <span class="truncate">${escapeHtml(p.name)}</span>
+                        ${singleRoundNumber > 0 ? `<span class="text-[11px] font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-400/30 px-2 py-0.5 rounded-full shrink-0">${p.score || 0} pts</span>` : ''}
                     </span>
-                    <button type="button" onclick="removeSinglePlayer(${idx})" class="text-slate-400 hover:text-rose-400 px-2 py-1 text-xs">
+                    <button type="button" onclick="removeSinglePlayer(${idx})" class="text-slate-400 hover:text-rose-400 px-2 py-1 text-xs shrink-0">
                         <i class="fa-solid fa-trash"></i>
                     </button>
                 </li>
@@ -1847,6 +2072,12 @@
             }
             isSingleMode = true;
             isHost = true;
+            // Snapshot accumulated scores before this round starts so we can record per-round delta
+            singleRoundStartScores = {};
+            singlePlayers.forEach(p => {
+                singleRoundStartScores[p.name] = p.score || 0;
+                if (!Array.isArray(p.roundScores)) p.roundScores = [];
+            });
             players = singlePlayers.map(p => ({ ...p, isEliminated: false, isImposter: false }));
             currentRoundWord = pickNextSingleWord();
             const targetImposters = Math.min(selectedImposters, Math.max(1, players.length - 1));
@@ -1867,7 +2098,7 @@
             // Full-screen 3-second start timer before showing the first secret card
             const labelEl = document.getElementById('start-countdown-label');
             const numEl = document.getElementById('start-countdown-number');
-            if (labelEl) labelEl.textContent = 'Game Starting';
+            if (labelEl) labelEl.textContent = `Round ${singleRoundNumber + 1} Starting`;
             let count = 3;
             numEl.textContent = count;
             openView('start-countdown');
@@ -2018,11 +2249,12 @@
                         </div>`
                         : '';
                     return `
-                        <div class="bg-rose-950/30 px-4 py-3 rounded-xl border border-rose-500/40 transition-all">
+                        <div class="bg-slate-900/50 px-4 py-3 rounded-xl border border-rose-500/35 opacity-60 transition-all">
                             <div class="flex items-center justify-between">
-                                <span class="font-semibold text-slate-200 flex items-center gap-2.5">
-                                    <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
-                                    ${escapeHtml(p.name)}${isMe ? ' <span class="text-[11px] text-slate-400 font-normal">(You)</span>' : ''}
+                                <span class="font-semibold text-slate-300 flex items-center gap-2">
+                                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${p.color || '#94a3b8'}"></span>
+                                    <span>${escapeHtml(p.name)}${isMe ? ' <span class="text-[11px] text-slate-400 font-normal">(You)</span>' : ''}</span>
+                                    <span class="w-2 h-2 rounded-full bg-rose-500 ring-2 ring-rose-500/35 shrink-0" title="Disconnected"></span>
                                 </span>
                                 <span class="text-xs font-bold text-rose-300 flex items-center gap-1.5">
                                     <i class="fa-solid fa-wifi text-rose-400"></i> Disconnected
@@ -2337,6 +2569,22 @@
             if (remainingImposters <= 0 || selectedMatchMode === 'single_vote' || activePlayersLeft <= 2) {
                 lastVoteWasFinal = true;
                 nextBtn.textContent = 'View Leaderboard';
+                // Commit accumulated round scores & per-round history in Single Device Mode
+                if (isSingleMode) {
+                    singleRoundNumber++;
+                    players.forEach(p => {
+                        const startSc = singleRoundStartScores[p.name] ?? 0;
+                        const delta = Math.max(0, (p.score || 0) - startSc);
+                        if (!Array.isArray(p.roundScores)) p.roundScores = [];
+                        p.roundScores.push(delta);
+                        const sp = singlePlayers.find(x => x.name === p.name);
+                        if (sp) {
+                            sp.score = p.score || 0;
+                            sp.roundScores = [...p.roundScores];
+                        }
+                    });
+                    saveSingleSession();
+                }
                 if (revealBox) {
                     const impList = players.filter(p => p.isImposter).map(p => p.name);
                     if (impList.length > 0) {
@@ -2386,23 +2634,32 @@
             const hostControls = document.getElementById('lb-host-controls');
             const waitingMsg = document.getElementById('lb-waiting-msg');
 
-            const sorted = [...players].sort((a, b) => (b.score || 0) - (a.score || 0));
-            listEl.innerHTML = sorted.map((p, index) => `
-                <div class="flex items-center justify-between bg-slate-900/70 px-4 py-3 rounded-xl border ${index === 0 ? 'border-amber-500/50' : 'border-slate-700/60'}">
-                    <div class="flex items-center gap-3">
-                        <span class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold ${index === 0 ? 'bg-amber-500 text-slate-900' : 'bg-slate-800 text-slate-300'}">${index + 1}</span>
-                        <span class="font-bold text-white flex items-center gap-2">
-                            <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${p.color || '#94a3b8'}"></span>
-                            ${escapeHtml(p.name)}
-                        </span>
+            const ranked = computeRankedPlayers(players);
+            listEl.innerHTML = ranked.map(({ player: p, rank }) => {
+                const roundChips = (isSingleMode && Array.isArray(p.roundScores) && p.roundScores.length > 0)
+                    ? `<div class="flex flex-wrap gap-1 mt-1.5">${p.roundScores.map((s, ri) =>
+                        `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300">R${ri + 1}: <strong class="text-white">${s}</strong></span>`
+                    ).join('')}</div>`
+                    : '';
+                return `
+                <div class="bg-slate-900/70 px-4 py-3 rounded-xl border ${rank === 1 ? 'border-amber-500/50' : 'border-slate-700/60'}">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${rank === 1 ? 'bg-amber-500 text-slate-900' : 'bg-slate-800 text-slate-300'}">${rank}</span>
+                            <span class="font-bold text-white flex items-center gap-2 truncate">
+                                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${p.color || '#94a3b8'}"></span>
+                                <span class="truncate">${escapeHtml(p.name)}</span>
+                            </span>
+                        </div>
+                        <span class="font-mono font-bold text-amber-400 shrink-0">${p.score || 0} pts</span>
                     </div>
-                    <span class="font-mono font-bold text-amber-400">${p.score || 0} pts</span>
-                </div>
-            `).join('');
+                    ${roundChips}
+                </div>`;
+            }).join('');
 
             const lbBackLabel = document.getElementById('lb-back-room-label');
             if (lbBackLabel) {
-                lbBackLabel.textContent = isSingleMode ? 'Back to Setup' : 'Back to Room';
+                lbBackLabel.textContent = 'Back to Room';
             }
 
             if (isHost) {
@@ -2417,6 +2674,7 @@
 
         function backToRoom() {
             if (isSingleMode) {
+                renderSinglePlayerList();
                 openView('single');
                 return;
             }
@@ -2431,18 +2689,18 @@
 
         function renderLeaderboardModalList() {
             const listEl = document.getElementById('modal-leaderboard-list');
-            const sorted = [...players].sort((a, b) => (b.score || 0) - (a.score || 0));
-            listEl.innerHTML = sorted.length
-                ? sorted.map((p, index) => `
-                    <div class="flex items-center justify-between bg-slate-900/80 px-3.5 py-2.5 rounded-xl border ${index === 0 ? 'border-amber-400/50' : 'border-slate-700/60'}">
-                        <div class="flex items-center gap-2.5">
-                            <span class="w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold ${index === 0 ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-300'}">${index + 1}</span>
-                            <span class="font-semibold text-white text-sm flex items-center gap-2">
-                                <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${p.color || '#94a3b8'}"></span>
-                                ${escapeHtml(p.name)}
+            const ranked = computeRankedPlayers(players);
+            listEl.innerHTML = ranked.length
+                ? ranked.map(({ player: p, rank }) => `
+                    <div class="flex items-center justify-between bg-slate-900/80 px-3.5 py-2.5 rounded-xl border ${rank === 1 ? 'border-amber-400/50' : 'border-slate-700/60'}">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold shrink-0 ${rank === 1 ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-300'}">${rank}</span>
+                            <span class="font-semibold text-white text-sm flex items-center gap-2 truncate">
+                                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${p.color || '#94a3b8'}"></span>
+                                <span class="truncate">${escapeHtml(p.name)}</span>
                             </span>
                         </div>
-                        <span class="font-mono font-bold text-amber-300 text-sm">${p.score || 0} pts</span>
+                        <span class="font-mono font-bold text-amber-300 text-sm shrink-0">${p.score || 0} pts</span>
                     </div>
                 `).join('')
                 : '<p class="text-center text-slate-400 text-sm py-4">No players in room yet.</p>';

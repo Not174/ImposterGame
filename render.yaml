@@ -12,5 +12,7 @@ services:
         value: 3.12.7
       - key: ROOM_TTL_SECONDS
         value: "7200"
+      - key: RECONNECT_TIMEOUT_SECONDS
+        value: "1800"
       - key: MAX_PLAYERS_PER_ROOM
         value: "20"

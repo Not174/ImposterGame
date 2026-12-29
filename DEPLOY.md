@@ -51,6 +51,7 @@ python server.py
 | `PORT` | `8765` (local) / `$PORT` (cloud) | HTTP & WebSocket port |
 | `ALLOWED_ORIGINS` | Capacitor + local + `*.onrender.com` | Optional comma-separated extra CORS origins |
 | `ROOM_TTL_SECONDS` | `7200` (2h) | Idle timeout before abandoned rooms are removed from RAM |
+| `RECONNECT_TIMEOUT_SECONDS` | `1800` (30m) | Seconds a disconnected player's identity/color/score is retained |
 | `MAX_PLAYERS_PER_ROOM` | `20` | Max players allowed per room |
 | `WS_DISCONNECT_GRACE_SEC` | `4.0` | Seconds before an abrupt WebSocket drop marks a player Disconnected |
 | `IMPOSTER_WORDS_PATH` | `./impostor_game_words.xlsx` | Excel word bank file path |

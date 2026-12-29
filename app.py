@@ -22,6 +22,7 @@ WORDS_XLSX_PATH = os.environ.get(
 )
 MAX_PLAYERS_PER_ROOM = int(os.environ.get("MAX_PLAYERS_PER_ROOM", "20"))
 ROOM_TTL_SECONDS = int(os.environ.get("ROOM_TTL_SECONDS", str(2 * 3600)))
+RECONNECT_TIMEOUT_SECONDS = int(os.environ.get("RECONNECT_TIMEOUT_SECONDS", str(30 * 60)))
 WS_DISCONNECT_GRACE_SEC = float(os.environ.get("WS_DISCONNECT_GRACE_SEC", "4.0"))
 STARTED_AT = time.time()
 
@@ -53,14 +54,46 @@ ROOM_LOCK = threading.RLock()
 ROOMS: Dict[str, dict] = {}
 DISCONNECT_TASKS: Dict[tuple, asyncio.Task] = {}
 
-ROOM_COLORS = [
-    "#f43f5e",
-    "#38bdf8",
-    "#34d399",
-    "#a78bfa",
-    "#fbbf24",
-    "#2dd4bf",
+# Ordered for maximum hue contrast between adjacent players on dark backgrounds
+PLAYER_COLORS = [
+    "#f43f5e",  # Rose
+    "#38bdf8",  # Sky
+    "#facc15",  # Yellow
+    "#34d399",  # Emerald
+    "#c084fc",  # Purple
+    "#fb923c",  # Orange
+    "#60a5fa",  # Blue
+    "#a3e635",  # Lime
+    "#f472b6",  # Pink
+    "#2dd4bf",  # Teal
+    "#e879f9",  # Fuchsia
+    "#4ade80",  # Green
+    "#f87171",  # Red
+    "#22d3ee",  # Cyan
+    "#fbbf24",  # Amber
+    "#818cf8",  # Indigo
+    "#fb7185",  # Light Rose
+    "#38a169",  # Forest Green
+    "#a78bfa",  # Violet
+    "#fdba74",  # Peach
 ]
+ROOM_COLORS = PLAYER_COLORS
+
+
+def assign_unique_color(room: dict) -> str:
+    """Assign a unique high-contrast color not currently used by any player in this room."""
+    used = {str(p.get("color", "")).lower() for p in room.get("players", []) if p.get("color")}
+    for color in PLAYER_COLORS:
+        if color.lower() not in used:
+            return color
+    # Fallback for rooms larger than the palette: golden-angle HSL spacing
+    idx = len(room.get("players", []))
+    for offset in range(60):
+        hue = int(((idx + offset) * 137.508) % 360)
+        candidate = f"hsl({hue}, 78%, 62%)"
+        if candidate.lower() not in used:
+            return candidate
+    return PLAYER_COLORS[idx % len(PLAYER_COLORS)]
 
 ROOM_THEMES = [
     {
@@ -488,13 +521,42 @@ def delete_room_from_ram(code: str) -> bool:
 
 
 def cleanup_old_rooms() -> List[str]:
-    cutoff = time.time() - ROOM_TTL_SECONDS
+    now = time.time()
+    cutoff = now - ROOM_TTL_SECONDS
+    disc_cutoff = now - RECONNECT_TIMEOUT_SECONDS
+    expired_rooms: List[str] = []
     with ROOM_LOCK:
         stale = [k for k, v in ROOMS.items() if v.get("updatedAt", 0) < cutoff]
         for k in stale:
             cancel_room_disconnect_tasks(k)
             ROOMS.pop(k, None)
-        return stale
+            expired_rooms.append(k)
+
+        # Clean up disconnected players whose reconnection timeout has expired
+        for k, room in list(ROOMS.items()):
+            remaining = []
+            removed_any = False
+            for p in room["players"]:
+                disc_at = p.get("disconnectedAt")
+                if p.get("isDisconnected") and disc_at and disc_at < disc_cutoff:
+                    removed_any = True
+                    continue
+                remaining.append(p)
+            if removed_any:
+                if not remaining:
+                    cancel_room_disconnect_tasks(k)
+                    ROOMS.pop(k, None)
+                    expired_rooms.append(k)
+                else:
+                    room["players"] = remaining
+                    if not any(p["isHost"] for p in remaining):
+                        connected = [p for p in remaining if not p.get("isDisconnected")]
+                        new_host = connected[0] if connected else remaining[0]
+                        new_host["isHost"] = True
+                        room["host"] = new_host["name"]
+                    room["version"] += 1
+                    room["updatedAt"] = now
+    return expired_rooms
 
 
 def resolve_start_countdown_if_due(room: dict) -> bool:
@@ -704,7 +766,6 @@ def mark_player_left(code: str, actor_id: str = "", actor_name: str = "") -> dic
         if not me:
             return {"ok": True}
 
-        is_active_game = room["phase"] in ("starting", "game", "voting", "countdown", "result")
         other_connected = [
             p for p in room["players"]
             if p["id"] != me["id"] and not p.get("isDisconnected")
@@ -713,31 +774,19 @@ def mark_player_left(code: str, actor_id: str = "", actor_name: str = "") -> dic
             delete_room_from_ram(key)
             return {"ok": True, "deleted": True}
 
-        if is_active_game:
-            me["isDisconnected"] = True
-            if not me.get("reconnectCode"):
-                me["reconnectCode"] = generate_reconnect_code(room)
-            if me["isHost"]:
-                me["isHost"] = False
-                other_connected[0]["isHost"] = True
-                room["host"] = other_connected[0]["name"]
-            room["version"] += 1
-            room["updatedAt"] = time.time()
-            return {"ok": True, "disconnected": True}
-
-        room["players"] = [p for p in room["players"] if p["id"] != me["id"]]
-        room["readyPlayers"] = [n for n in room["readyPlayers"] if n.lower() != me["name"].lower()]
-        votes = room.get("votes") or {}
-        room["votes"] = {
-            k: v for k, v in votes.items()
-            if k.lower() != me["name"].lower() and v.lower() != me["name"].lower()
-        }
+        # Retain player identity (ID, color, position, score, game state) temporarily
+        # for intentional leave, internet disconnect, and app/browser exit alike.
+        me["isDisconnected"] = True
+        me["disconnectedAt"] = time.time()
+        if not me.get("reconnectCode"):
+            me["reconnectCode"] = generate_reconnect_code(room)
         if me["isHost"]:
+            me["isHost"] = False
             other_connected[0]["isHost"] = True
             room["host"] = other_connected[0]["name"]
         room["version"] += 1
         room["updatedAt"] = time.time()
-        return {"ok": True}
+        return {"ok": True, "disconnected": True}
 
 
 # ---------------------------------------------------------------------------
@@ -841,6 +890,7 @@ async def health():
         "uptimeSeconds": round(time.time() - STARTED_AT, 1),
         "activeRooms": room_count,
         "connectedSockets": WS_MANAGER.total_sockets(),
+        "reconnectTimeoutSeconds": RECONNECT_TIMEOUT_SECONDS,
         "wordsLoaded": len(entries),
         "categoriesLoaded": len(by_cat) if by_cat else len({w["hint"] for w in DEFAULT_WORD_BANK}),
         "wordBankError": EXCEL_CACHE.get("error"),
@@ -954,6 +1004,7 @@ async def create_room(request: Request):
                     "isEliminated": False,
                     "isImposter": False,
                     "isDisconnected": False,
+                    "disconnectedAt": None,
                     "reconnectCode": None,
                     "color": theme["hex"],
                 }
@@ -1019,7 +1070,7 @@ async def join_room(request: Request):
                 )
             return JSONResponse(status_code=409, content={"ok": False, "error": f'Name "{name}" is already in this room!'})
 
-        color = ROOM_COLORS[len(room["players"]) % len(ROOM_COLORS)]
+        color = assign_unique_color(room)
         pid = generate_player_id()
         reconnect_code = generate_reconnect_code(room)
         room["players"].append(
@@ -1031,6 +1082,7 @@ async def join_room(request: Request):
                 "isEliminated": False,
                 "isImposter": False,
                 "isDisconnected": False,
+                "disconnectedAt": None,
                 "reconnectCode": reconnect_code,
                 "color": color,
             }
@@ -1076,6 +1128,7 @@ async def reconnect_room(request: Request):
             return JSONResponse(status_code=401, content={"ok": False, "error": "Invalid 8-digit password! Ask the host for the correct code."})
 
         target["isDisconnected"] = False
+        target["disconnectedAt"] = None
         room["version"] += 1
         room["updatedAt"] = time.time()
         payload = sanitize_room(room, target["name"], target["id"])
@@ -1289,8 +1342,6 @@ async def _delayed_ws_disconnect(code: str, player_id: str):
         room = ROOMS.get(code.upper())
         if not room:
             # Room was already deleted — do nothing and never recreate it
-            return
-        if room["phase"] not in ("starting", "game", "voting", "countdown", "result"):
             return
         p = find_player(room, player_id=player_id)
         if not p or p.get("isDisconnected"):
