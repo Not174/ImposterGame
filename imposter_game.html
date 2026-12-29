@@ -2466,18 +2466,36 @@
             const revealWord = document.getElementById('result-reveal-word');
             const nextBtn = document.getElementById('result-next-btn');
 
+            const iAmImposter = !!(currentMySecret && currentMySecret.isImposter);
+
             if (lastVoteResult.wasImposter) {
-                iconWrap.className = 'w-16 h-16 sm:w-20 sm:h-20 rounded-2xl mx-auto flex items-center justify-center text-3xl sm:text-4xl mb-3 border bg-emerald-500/20 border-emerald-500/40 text-emerald-400';
-                icon.className = 'fa-solid fa-trophy';
-                title.textContent = 'Congratulations!';
-                title.className = 'text-2xl sm:text-3xl font-extrabold text-emerald-400 mb-1.5';
-                desc.innerHTML = `<strong class="text-white">${escapeHtml(lastVoteResult.targetName)}</strong> was indeed an <span class="text-rose-400 font-bold">Imposter</span>!`;
+                if (iAmImposter) {
+                    iconWrap.className = 'w-16 h-16 sm:w-20 sm:h-20 rounded-2xl mx-auto flex items-center justify-center text-3xl sm:text-4xl mb-3 border bg-rose-500/20 border-rose-500/40 text-rose-400';
+                    icon.className = 'fa-solid fa-face-dizzy';
+                    title.textContent = 'Oops! You Got Caught! 😈';
+                    title.className = 'text-2xl sm:text-3xl font-extrabold text-rose-400 mb-1.5';
+                    desc.innerHTML = `<strong class="text-white">${escapeHtml(lastVoteResult.targetName)}</strong> was caught as an <span class="text-rose-400 font-bold">Imposter</span>.`;
+                } else {
+                    iconWrap.className = 'w-16 h-16 sm:w-20 sm:h-20 rounded-2xl mx-auto flex items-center justify-center text-3xl sm:text-4xl mb-3 border bg-emerald-500/20 border-emerald-500/40 text-emerald-400';
+                    icon.className = 'fa-solid fa-trophy';
+                    title.textContent = 'Congratulations! The Imposter Has Been Caught! 🎉';
+                    title.className = 'text-2xl sm:text-3xl font-extrabold text-emerald-400 mb-1.5';
+                    desc.innerHTML = `<strong class="text-white">${escapeHtml(lastVoteResult.targetName)}</strong> was indeed an <span class="text-rose-400 font-bold">Imposter</span>!`;
+                }
             } else {
-                iconWrap.className = 'w-16 h-16 sm:w-20 sm:h-20 rounded-2xl mx-auto flex items-center justify-center text-3xl sm:text-4xl mb-3 border bg-rose-500/20 border-rose-500/40 text-rose-400';
-                icon.className = 'fa-solid fa-face-sad-tear';
-                title.textContent = 'Not an Imposter!';
-                title.className = 'text-2xl sm:text-3xl font-extrabold text-rose-400 mb-1.5';
-                desc.innerHTML = `<strong class="text-white">${escapeHtml(lastVoteResult.targetName)}</strong> was NOT the imposter.`;
+                if (iAmImposter) {
+                    iconWrap.className = 'w-16 h-16 sm:w-20 sm:h-20 rounded-2xl mx-auto flex items-center justify-center text-3xl sm:text-4xl mb-3 border bg-emerald-500/20 border-emerald-500/40 text-emerald-400';
+                    icon.className = 'fa-solid fa-masks-theater';
+                    title.textContent = 'Congratulations! You Fooled Everyone! 🎭';
+                    title.className = 'text-2xl sm:text-3xl font-extrabold text-emerald-400 mb-1.5';
+                    desc.innerHTML = `<strong class="text-white">${escapeHtml(lastVoteResult.targetName)}</strong> was NOT the imposter.`;
+                } else {
+                    iconWrap.className = 'w-16 h-16 sm:w-20 sm:h-20 rounded-2xl mx-auto flex items-center justify-center text-3xl sm:text-4xl mb-3 border bg-rose-500/20 border-rose-500/40 text-rose-400';
+                    icon.className = 'fa-solid fa-masks-theater';
+                    title.textContent = 'Oops! The Imposter Fooled Everyone! 🎭';
+                    title.className = 'text-2xl sm:text-3xl font-extrabold text-rose-400 mb-1.5';
+                    desc.innerHTML = `<strong class="text-white">${escapeHtml(lastVoteResult.targetName)}</strong> was NOT the imposter.`;
+                }
             }
 
             if (revealBox) {
