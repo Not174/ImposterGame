@@ -113,11 +113,21 @@
         }
 
         #reveal-cover {
-            transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+            --player-color: #4f46e5;
+            background:
+                radial-gradient(circle at 50% 25%, color-mix(in srgb, var(--player-color) 52%, transparent) 0%, transparent 65%),
+                linear-gradient(160deg, color-mix(in srgb, var(--player-color) 46%, #0b0f19) 0%, color-mix(in srgb, var(--player-color) 26%, #060811) 100%);
+            border-bottom-color: var(--player-color);
+            transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease;
             touch-action: none;
         }
         #reveal-cover.revealed {
             transform: translateY(-92%);
+        }
+        #reveal-cover .reveal-fingerprint-box {
+            background: color-mix(in srgb, var(--player-color) 24%, rgba(255, 255, 255, 0.08));
+            border-color: color-mix(in srgb, var(--player-color) 65%, rgba(255, 255, 255, 0.2));
+            box-shadow: 0 20px 50px -12px color-mix(in srgb, var(--player-color) 55%, transparent);
         }
 
         /* Comfortable positioning & sizing for top floating controls on mobile APKs.
@@ -583,7 +593,7 @@
                         Pass phone to Player
                     </div>
 
-                    <div class="w-20 h-20 rounded-3xl bg-white/10 border border-white/20 flex items-center justify-center text-4xl text-white mb-5 shadow-2xl">
+                    <div class="reveal-fingerprint-box w-20 h-20 rounded-3xl border flex items-center justify-center text-4xl text-white mb-5">
                         <i class="fa-solid fa-fingerprint"></i>
                     </div>
                     <h3 id="cover-title" class="text-2xl sm:text-3xl font-extrabold text-white mb-2">Press & Hold</h3>
@@ -738,24 +748,25 @@
             </div>
         </div>
 
-        <!-- Host: View Player Password Modal -->
-        <div id="password-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-            <div class="glass-card rounded-3xl p-6 w-full max-w-xs fade-in text-center border border-amber-400/35">
-                <div class="w-14 h-14 rounded-2xl bg-amber-500/20 border border-amber-400/35 text-amber-300 flex items-center justify-center text-2xl mx-auto mb-3">
+        <!-- Host: Compact Floating Player Password Popup -->
+        <div id="password-modal" onclick="if(event.target===this) closePasswordModal()"
+            class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-4">
+            <div class="glass-card relative rounded-2xl p-5 w-full max-w-[270px] fade-in text-center border border-amber-400/40 shadow-2xl">
+                <button type="button" onclick="closePasswordModal()" aria-label="Close password popup"
+                    class="absolute top-3 right-3 w-7 h-7 rounded-lg bg-slate-800/90 hover:bg-rose-600/80 border border-slate-700 hover:border-rose-400/50 text-slate-300 hover:text-white flex items-center justify-center text-sm transition-colors">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+                <div class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/35 text-amber-300 flex items-center justify-center text-lg mx-auto mb-2">
                     <i class="fa-solid fa-key"></i>
                 </div>
-                <h3 class="text-xl font-bold text-white mb-1">Player Password</h3>
-                <p id="password-modal-subtitle" class="text-slate-400 text-xs mb-4">Only visible to the Room Host</p>
-                <div class="bg-slate-900 border border-amber-400/30 rounded-2xl py-4 px-4 mb-4">
-                    <div class="text-[10px] uppercase tracking-widest text-amber-300/80 font-bold mb-1">8-Digit Reconnect Code</div>
-                    <div id="password-modal-value" class="text-2xl font-mono font-black tracking-[0.2em] text-white select-all">--------</div>
+                <h3 class="text-base font-bold text-white leading-tight">Player Password</h3>
+                <p id="password-modal-subtitle" class="text-slate-400 text-[11px] mt-0.5 mb-3">Host only</p>
+                <div class="bg-slate-900 border border-amber-400/30 rounded-xl py-2.5 px-3 mb-3">
+                    <div id="password-modal-value" class="text-xl font-mono font-black tracking-[0.18em] text-white select-all">--------</div>
                 </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <button type="button" onclick="closePasswordModal()" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm">Close</button>
-                    <button type="button" onclick="copyModalPassword()" class="py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm flex items-center justify-center gap-1.5">
-                        <i class="fa-regular fa-copy"></i> Copy
-                    </button>
-                </div>
+                <button type="button" onclick="copyModalPassword()" class="w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors">
+                    <i class="fa-regular fa-copy"></i> Copy Password
+                </button>
             </div>
         </div>
 
@@ -1568,20 +1579,42 @@
             applyTheme(currentRoomTheme);
         }
 
-        function applyTheme(theme) {
+        function getActiveRevealPlayer() {
+            if (isSingleMode) {
+                return players[singleCurrentIndex] || null;
+            }
+            if (currentPlayerId) {
+                const byId = players.find(p => p.id === currentPlayerId);
+                if (byId) return byId;
+            }
+            if (currentPlayerName) {
+                return players.find(p => p.name.toLowerCase() === currentPlayerName.toLowerCase()) || null;
+            }
+            return null;
+        }
+
+        function applyRevealSliderColor(overrideColor = '') {
             const revealCover = document.getElementById('reveal-cover');
+            if (!revealCover) return;
+            const activePlayer = getActiveRevealPlayer();
+            const color = overrideColor
+                || (activePlayer && activePlayer.color)
+                || (currentRoomTheme && currentRoomTheme.hex)
+                || '#4f46e5';
+            revealCover.style.setProperty('--player-color', color);
+        }
+
+        function applyTheme(theme) {
             const badge = document.getElementById('room-color-badge');
             if (!theme) {
                 document.body.style.backgroundColor = '#0b0f19';
                 document.body.style.backgroundImage = 'radial-gradient(circle at 15% 25%, rgba(225, 29, 72, 0.15) 0%, transparent 40%), radial-gradient(circle at 85% 75%, rgba(79, 70, 229, 0.15) 0%, transparent 40%)';
+                applyRevealSliderColor();
                 return;
             }
             document.body.style.backgroundColor = theme.bg;
             document.body.style.backgroundImage = theme.grad;
-            if (revealCover) {
-                revealCover.style.background = theme.cover;
-                revealCover.style.borderBottomColor = theme.hex;
-            }
+            applyRevealSliderColor();
             if (badge) {
                 badge.style.color = theme.hex;
                 badge.style.borderColor = theme.border;
@@ -1883,7 +1916,13 @@
                 wordEl.className = 'text-4xl sm:text-5xl font-black bg-gradient-to-r from-white via-indigo-100 to-amber-200 bg-clip-text text-transparent mb-5 tracking-wide';
                 extraEl.classList.add('hidden');
             }
+            applyRevealSliderColor();
             updateGameReadyUI();
+        }
+
+        function openPasswordModalById(targetId) {
+            const idx = players.findIndex(p => p.id === targetId);
+            if (idx !== -1) openPasswordModalByIndex(idx);
         }
 
         function updateLobbyUI() {
@@ -1930,20 +1969,6 @@
                     </div>`
                     : (!p.isHost && !isDisc ? '<span class="text-[11px] text-slate-400">Player</span>' : '');
 
-                const passwordRow = (isHost && isDisc && p.reconnectCode)
-                    ? `<div class="mt-2 pt-2 border-t border-rose-500/25 flex items-center justify-between gap-2">
-                        <span class="text-[11px] text-amber-200 flex items-center gap-1.5 min-w-0">
-                            <i class="fa-solid fa-lock text-amber-400"></i>
-                            <span>Password (Host only):</span>
-                            <strong class="font-mono tracking-widest text-white text-xs">${escapeHtml(p.reconnectCode)}</strong>
-                        </span>
-                        <button type="button" onclick="copyTextValue('${escapeHtml(p.reconnectCode)}', 'Password copied')"
-                            class="shrink-0 px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-[11px] font-bold flex items-center gap-1">
-                            <i class="fa-regular fa-copy"></i> Copy
-                        </button>
-                    </div>`
-                    : '';
-
                 return `
                 <li class="px-3.5 py-2.5 rounded-xl border transition-all ${isDisc ? 'bg-slate-900/50 border-rose-500/35 opacity-60' : 'bg-slate-800/60 border-slate-700/50'}">
                     <div class="flex items-center justify-between gap-2">
@@ -1957,7 +1982,6 @@
                         </div>
                         ${hostBtns}
                     </div>
-                    ${passwordRow}
                 </li>`;
             }).join('');
 
@@ -2230,38 +2254,30 @@
                         </div>`;
                 }
                 if (isDisc && !p.hasVoted) {
-                    const hostDiscBar = (isHost && p.reconnectCode)
-                        ? `<div class="mt-2 pt-2 border-t border-rose-500/25 flex items-center justify-between gap-2">
-                            <span class="text-[11px] text-amber-200 flex items-center gap-1.5">
-                                <i class="fa-solid fa-lock text-amber-400"></i>
-                                <span>Pass:</span>
-                                <strong class="font-mono tracking-widest text-white text-xs">${escapeHtml(p.reconnectCode)}</strong>
-                            </span>
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                <button type="button" onclick="copyTextValue('${escapeHtml(p.reconnectCode)}', 'Password copied')"
-                                    class="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-[11px] font-bold">
-                                    Copy
-                                </button>
-                                <button type="button" onclick="openKickModalById('${escapeHtml(p.id)}')"
-                                    class="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-600 border border-rose-500/40 text-rose-200 text-[11px] font-bold">
-                                    Remove
-                                </button>
-                            </div>
+                    const hostDiscBtns = (isHost && p.reconnectCode)
+                        ? `<div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="openPasswordModalById('${escapeHtml(p.id)}')" title="View Password"
+                                class="w-8 h-8 rounded-lg bg-amber-500/15 hover:bg-amber-500/35 border border-amber-400/40 text-amber-300 hover:text-amber-100 flex items-center justify-center text-xs transition-colors">
+                                <i class="fa-solid fa-key"></i>
+                            </button>
+                            <button type="button" onclick="openKickModalById('${escapeHtml(p.id)}')" title="Remove Player"
+                                class="w-8 h-8 rounded-lg bg-rose-500/15 hover:bg-rose-600 border border-rose-500/35 text-rose-300 hover:text-white flex items-center justify-center text-xs transition-colors">
+                                <i class="fa-solid fa-user-xmark"></i>
+                            </button>
                         </div>`
-                        : '';
+                        : `<span class="text-xs font-bold text-rose-300 flex items-center gap-1.5">
+                            <i class="fa-solid fa-wifi text-rose-400"></i> Disconnected
+                        </span>`;
                     return `
                         <div class="bg-slate-900/50 px-4 py-3 rounded-xl border border-rose-500/35 opacity-60 transition-all">
-                            <div class="flex items-center justify-between">
-                                <span class="font-semibold text-slate-300 flex items-center gap-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-semibold text-slate-300 flex items-center gap-2 min-w-0">
                                     <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${p.color || '#94a3b8'}"></span>
-                                    <span>${escapeHtml(p.name)}${isMe ? ' <span class="text-[11px] text-slate-400 font-normal">(You)</span>' : ''}</span>
+                                    <span class="truncate">${escapeHtml(p.name)}${isMe ? ' <span class="text-[11px] text-slate-400 font-normal">(You)</span>' : ''}</span>
                                     <span class="w-2 h-2 rounded-full bg-rose-500 ring-2 ring-rose-500/35 shrink-0" title="Disconnected"></span>
                                 </span>
-                                <span class="text-xs font-bold text-rose-300 flex items-center gap-1.5">
-                                    <i class="fa-solid fa-wifi text-rose-400"></i> Disconnected
-                                </span>
+                                ${hostDiscBtns}
                             </div>
-                            ${hostDiscBar}
                         </div>`;
                 }
                 if (p.hasVoted) {
