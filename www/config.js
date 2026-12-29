@@ -11,7 +11,7 @@
  * are used automatically and DEFAULT_BACKEND_URL is not required.
  */
 (function () {
-    const DEFAULT_BACKEND_URL = "__IMPOSTER_BACKEND_URL__";
+    const DEFAULT_BACKEND_URL = "https://imposter-game-29qb.onrender.com";
     const STORAGE_KEY = "imposter_backend_url";
 
     function normalizeUrl(raw) {

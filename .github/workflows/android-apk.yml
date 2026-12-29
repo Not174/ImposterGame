@@ -44,9 +44,9 @@ jobs:
           BACKEND_URL: ${{ github.event.inputs.backend_url || secrets.BACKEND_URL || '' }}
         run: |
           if [ -z "$BACKEND_URL" ]; then
-            echo "::warning::BACKEND_URL secret/input is empty! Online Multiplayer will show a configuration error in the APK until BACKEND_URL is set."
+            echo "Using DEFAULT_BACKEND_URL from www/config.js"
           else
-            echo "Configuring APK with backend URL: $BACKEND_URL"
+            echo "Overriding APK backend URL with: $BACKEND_URL"
           fi
           npm run build:www
           npx cap sync android
